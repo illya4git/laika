@@ -1,0 +1,30 @@
+{
+  "name": "laika",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "tauri": "tauri",
+    "win:dev": "tauri dev",
+    "win:build": "tauri build --no-bundle",
+    "wsl:dev": "bash ../scripts/wsl.sh dev",
+    "wsl:build": "bash ../scripts/wsl.sh build",
+    "wsl:run": "bash ../scripts/wsl.sh run"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.13.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
+  }
+}

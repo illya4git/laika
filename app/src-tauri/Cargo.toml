@@ -1,0 +1,16 @@
+[package]
+name = "laika"
+version.workspace = true
+edition.workspace = true
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+laika-core = { path = "../../core" }
+serde = { version = "1", features = ["derive"] }
+tauri = { version = "2", features = [] }
+
+[features]
+# Enabled by `tauri build`: serve the bundled UI instead of the dev server.
+custom-protocol = ["tauri/custom-protocol"]
