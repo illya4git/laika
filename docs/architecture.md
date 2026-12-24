@@ -34,8 +34,10 @@ user provides.
 | `core/src/agreement.rs` | Decides which words of an unfinished phrase are settled |
 | `core/src/live.rs` | Runs one audio stream: ties the three files above together |
 | `core/src/chat.rs` | Runs Claude Code and reads its answers |
-| `app/src-tauri/src/audio/mod.rs` | Captures the microphone and PC audio: muting, retries and silence |
+| `app/src-tauri/src/audio/mod.rs` | Captures the microphone and PC audio: retries and silence |
 | `app/src-tauri/src/audio/windows.rs`, `linux.rs` | Open and read the devices on each system |
+| `app/src-tauri/src/overlay/mod.rs` | The floating window: its place on the screen, opening and closing, and the hotkey |
+| `app/src-tauri/src/overlay/windows.rs`, `linux.rs` | Cut the window down to the bar on each system |
 | `app/src-tauri/src/settings.rs` | Loads and saves settings, and holds their defaults |
 | `app/src-tauri/src/main.rs` | The commands that the UI can call |
 | `app/src-tauri/tauri.conf.json` | The window and packaging. `tauri.linux.conf.json` overrides it on Linux. |
@@ -43,7 +45,12 @@ user provides.
 | `app/src/api.ts` | The UI's typed side of those commands |
 | `app/src/lines.ts` | Keeps transcript lines in spoken order |
 | `app/src/chat-message.ts` | Builds the text sent to Claude for each question |
-| `app/src/*.tsx` | The window itself |
+| `app/src/usePanel.ts` | Animates between the bar and the panel |
+| `app/src/useTranscript.ts`, `useChat.ts` | Hold the transcript and the chat |
+| `app/src/App.tsx` | Ties these together: Clear, Undo, Settings and Quit |
+| `app/src/*.tsx` | The parts of the window |
+| `scripts/licenses.mjs` | Collects the licences shown in Settings > About, with each UI build |
+| `app/src/styles.css` | Tailwind's theme, and the styles that classes can't express |
 
 Two boundaries matter:
 
@@ -54,7 +61,8 @@ Two boundaries matter:
 ## Live transcription
 
 Each side of the call has its own capture thread and its own live engine. They share nothing but
-the server and the settings.
+the server and the settings. A side runs from unmuting to muting, and both start muted. There is no
+separate Start or Stop.
 
 ### 1. Capture
 
@@ -66,11 +74,11 @@ Laika asks the system for mono 16 kHz audio from the default microphone and the 
 | Linux | PulseAudio, which PipeWire also provides | the output's monitor source |
 
 - Windows sends no data while nothing plays. After 200 ms, the gap is filled with silence, so
-  phrases still end and both sides keep the same clock.
+  phrases still end and times stay right.
 - On Linux, a monitor source is never used as the microphone. Some servers offer one when there's no
   microphone.
 - The default device is checked every 2 seconds, and capture reopens if it changed.
-- Muting closes the device, and the engine receives silence instead.
+- Muting closes the device and ends the stream. Its last phrase is still transcribed.
 
 ### 2. Phrases
 
@@ -142,8 +150,8 @@ Each question is one message, built in `chat-message.ts`:
 <previous_chat> … </previous_chat>      only when a process has to be restarted
 
 <transcript>                            everything, or <transcript_update> with only the
-Recording started Thursday, …           new and changed lines in a running conversation
-[10:02 | 15:30:02] Me: …
+Thursday, 24 December 2026              new and changed lines in a running conversation
+[15:30:02] Me: …
 </transcript>
 
 <now>Thursday, …</now>
@@ -151,7 +159,7 @@ Recording started Thursday, …           new and changed lines in a running con
 The question
 ```
 
-Each line has the time shown in Laika and the time of day.
+Each line has the time of day it was said.
 
 ### When a new process starts
 
@@ -161,8 +169,8 @@ The UI starts a new process, and sends the whole transcript again, after any of 
 |---|---|
 | Stop, or an error | sent again |
 | A change of model, effort or other chat settings | sent again |
-| Clear | forgotten, but still shown above a divider |
-| New chat | removed |
+| Clear | removed |
+| Undo, if something was asked after Clear | sent again |
 
 Stop works by ending the process.
 
@@ -187,15 +195,50 @@ with `wsl`, Windows paths are translated to WSL ones.
 `check` runs `auth status`, which is free, and then asks one tiny question. Only a real answer
 proves that the login, the plan and the model all work.
 
+## Window
+
+There is one window with two states. The **bar** holds the mute buttons and a button to open. It grows
+into the **panel**, where the same row stays at the bottom, and the transcript and chat appear above
+it. Settings take their place while open, in four tabs: Window, Speech, AI chat and About.
+
+- **The window never changes size.** It has room for the panel and 240 pixels above it. Everything
+  around the bar or panel is cut off, so clicks there reach the apps below. Windows uses a window region, and Linux an input shape.
+- **Opening:** Rust moves the window so that the panel fits on the screen, and returns where the bar
+  is now inside it. The UI draws the bar there, then animates it to full size.
+- **Closing:** the UI animates first, and then Rust cuts the window.
+- **Notices**, such as errors, Undo and the question before quitting, appear at the top. The panel
+  grows upwards by their height, so nothing else moves. If the screen ends there, the window moves
+  down until they're gone.
+- **While collapsed, the hidden content is `inert`.** Otherwise it would cover the bar's buttons.
+- **Position:** the bar starts at the bottom centre. Its last place is saved in `position.json`, next
+  to the settings, and ignored if that screen is gone.
+
+| | Windows | Linux |
+|---|---|---|
+| Hidden from screenshots and screen sharing | yes, from Windows 10 2004 | no |
+| Kept out of the taskbar and Alt+Tab | yes, as a tool window | asks the desktop to |
+| Placing, on top, hotkey | yes | through XWayland |
+
+### Clear and Undo
+
+Lines and messages are tagged with an **epoch**, which goes up with each Clear. Only those since the
+last Clear are shown. Older ones are deleted 6 seconds later, and until then Undo shows them again.
+Clear also restarts the running streams, so that a phrase in progress doesn't carry over, and stops
+an answer in progress.
+
 ## UI and commands
 
 | Command | Notes |
 |---|---|
 | `load_settings`, `save_settings` | Missing fields fall back to defaults, so old files keep working |
-| `start` | Streams events, and returns only after `stop`, once the last words are in |
-| `stop`, `set_muted` | Take effect while `start` is running |
+| `listen` | Transcribes one side. Streams events, and returns only after `mute` or another `listen` for that side, once the last words are in |
+| `mute` | Ends one side |
 | `ask` | Streams the answer, and returns when it's complete |
 | `stop_chat`, `check_chat` | |
+| `place`, `expand`, `collapse` | Say where the bar is inside the window, and open or close the panel |
+| `set_extra` | Changes the room for notices above the panel |
+| `drag`, `quit` | `quit` also saves the bar's position |
+| `set_hotkey`, `set_hidden_from_capture` | Called at the start and when the setting changes |
 
 Answers are rendered as Markdown without links or images.
 
@@ -209,5 +252,7 @@ Answers are rendered as Markdown without links or images.
 - A stopped answer is passed on to the next process as if it were complete.
 - Laika remembers one server at a time.
 - On Windows, only Claude Code in WSL2 has been tested, not the native one that's now the default.
-- Linux has only been tried on Debian 13 with KDE Plasma on Wayland, not on GNOME or with plain
-  PulseAudio.
+- On Linux, the overlay window has only been type-checked, never run. Before it, Laika had been tried
+  on Debian 13 with KDE Plasma on Wayland, not on GNOME or with plain PulseAudio.
+- File pickers opened from Settings aren't hidden from screen sharing.
+- The panel's size is fixed.

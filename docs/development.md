@@ -90,7 +90,8 @@ this command, copy the `.exe` it names to a Windows folder, and run it there:
 cargo xwin test -p laika --bins --no-run --target x86_64-pc-windows-msvc
 ```
 
-There are no automated UI tests.
+There are no automated UI tests. After changing the window, check by hand that the bar's buttons work
+while it's collapsed: hidden content has covered them before.
 
 ## Try parts on their own
 
@@ -116,6 +117,8 @@ On Linux, run the last one with `cargo run -p laika --example listen -- …`. Fo
     --config '{"identifier":"app.laika.test"}'
   ```
 
+- **Screenshots:** Laika is hidden from them on Windows. Turn that off in Settings, or take them through
+  the DevTools Protocol.
 - **Drive the window:** start the app with the environment variable
   `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222`, then connect with the Chrome
   DevTools Protocol from Windows.
@@ -123,7 +126,7 @@ On Linux, run the last one with `cargo run -p laika --example listen -- …`. Fo
   the browser before the page loads, to stand in for the Rust side.
 - **No real audio:** point Laika at a small local server that returns fixed text.
 
-Starting a recording opens the real microphone and captures everything the PC plays. Get the user's
+Unmuting a side opens the real microphone and captures everything the PC plays. Get the user's
 agreement before doing that on their PC. Chat tests use their Claude plan.
 
 ## Conventions
@@ -135,5 +138,8 @@ agreement before doing that on their PC. Chat tests use their Claude plan.
   same format, so change them together.
 - **File names must differ by more than case and extension.** On Windows, importing `./Transcript`
   could load `transcript.ts` instead of `Transcript.tsx`.
+- **App icon:** replace `app/src-tauri/app-icon.png`, run `npx tauri icon src-tauri/app-icon.png` from
+  `app`, and delete the `android` and `ios` folders it adds. Credit the author in `About.tsx` and the
+  README.
 - **Never commit** API keys, recordings, transcripts or server setups.
 - **Update the docs with the code.** Record a changed or new choice in [Decisions](decisions.md).

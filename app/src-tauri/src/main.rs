@@ -2,17 +2,10 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod audio;
+mod overlay;
 mod settings;
 
-use std::{
-    fs,
-    path::PathBuf,
-    sync::{
-        atomic::{AtomicBool, Ordering},
-        Arc, Mutex,
-    },
-    time::Duration,
-};
+use std::{fs, path::PathBuf, sync::Mutex, time::Duration};
 
 use laika_core::{
     chat::{self, Account, Chat, ChatConfig, ChatEvent},
@@ -20,38 +13,22 @@ use laika_core::{
     stt::SttClient,
     Speaker,
 };
-use serde::Deserialize;
 use settings::{ChatSettings, Settings};
 use tauri::{async_runtime, ipc::Channel, AppHandle, Manager, State};
 use tokio::sync::{mpsc::unbounded_channel, Mutex as AsyncMutex, Notify};
 
-/// The running captures. Dropping them ends the session.
+/// What's being captured now. Dropping a capture ends its stream.
 #[derive(Default)]
-struct Session(Mutex<Vec<audio::Capture>>);
-
-/// Which streams the user has muted, whether or not a session is running.
-#[derive(Default)]
-struct Mutes {
-    me: Arc<AtomicBool>,
-    others: Arc<AtomicBool>,
+struct Captures {
+    me: Mutex<Option<audio::Capture>>,
+    others: Mutex<Option<audio::Capture>>,
 }
 
-#[derive(Deserialize)]
-struct Muted {
-    me: bool,
-    others: bool,
-}
-
-impl Mutes {
-    fn set(&self, muted: &Muted) {
-        self.me.store(muted.me, Ordering::Relaxed);
-        self.others.store(muted.others, Ordering::Relaxed);
-    }
-
-    fn of(&self, speaker: Speaker) -> Arc<AtomicBool> {
+impl Captures {
+    fn of(&self, speaker: Speaker) -> &Mutex<Option<audio::Capture>> {
         match speaker {
-            Speaker::Me => self.me.clone(),
-            Speaker::Others => self.others.clone(),
+            Speaker::Me => &self.me,
+            Speaker::Others => &self.others,
         }
     }
 }
@@ -81,57 +58,43 @@ fn save_settings(app: AppHandle, settings: Settings) -> Result<(), String> {
         .map_err(|e| format!("can't save {}: {e}", path.display()))
 }
 
-/// Transcribes until `stop` is called, returning once the last words are in.
+/// Transcribes one side of the call until `mute` or another `listen` for the
+/// same side, returning once its last words are in.
 #[tauri::command]
-async fn start(
-    session: State<'_, Session>,
-    mutes: State<'_, Mutes>,
+async fn listen(
+    captures: State<'_, Captures>,
     settings: Settings,
-    muted: Muted,
+    speaker: Speaker,
     events: Channel<Event>,
 ) -> Result<(), String> {
     let client = SttClient::new(settings.stt()).map_err(|e| e.to_string())?;
     let (sender, mut receiver) = unbounded_channel();
-    {
-        let mut captures = session.0.lock().unwrap();
-        if !captures.is_empty() {
-            return Err("already listening".into());
-        }
-        mutes.set(&muted);
-        for speaker in [Speaker::Me, Speaker::Others] {
-            let errors = sender.clone();
-            let (capture, samples) = audio::start(speaker, mutes.of(speaker), move |message| {
-                let _ = errors.send(Event::Error { speaker, message });
-            });
-            captures.push(capture);
-            let config = LiveConfig {
-                speaker,
-                mode: settings.mode,
-                refresh: Duration::from_millis(settings.refresh_ms),
-            };
-            let (client, language) = (client.clone(), settings.language);
-            let transcribe = move |samples: Vec<i16>| {
-                let client = client.clone();
-                async move { client.transcribe(&samples, language).await }
-            };
-            async_runtime::spawn(live::run(config, samples, sender.clone(), transcribe));
-        }
-    }
-    drop(sender);
+    let errors = sender.clone();
+    let (capture, samples) = audio::start(speaker, move |message| {
+        let _ = errors.send(Event::Error { speaker, message });
+    });
+    *captures.of(speaker).lock().unwrap() = Some(capture);
+    let config = LiveConfig {
+        speaker,
+        mode: settings.mode,
+        refresh: Duration::from_millis(settings.refresh_ms),
+    };
+    let language = settings.language;
+    let transcribe = move |samples: Vec<i16>| {
+        let client = client.clone();
+        async move { client.transcribe(&samples, language).await }
+    };
+    async_runtime::spawn(live::run(config, samples, sender, transcribe));
     while let Some(event) = receiver.recv().await {
         let _ = events.send(event);
     }
     Ok(())
 }
 
+/// Releases the device. Words already spoken still arrive.
 #[tauri::command]
-fn set_muted(mutes: State<Mutes>, muted: Muted) {
-    mutes.set(&muted);
-}
-
-#[tauri::command]
-fn stop(session: State<Session>) {
-    session.0.lock().unwrap().clear();
+fn mute(captures: State<Captures>, speaker: Speaker) {
+    captures.of(speaker).lock().unwrap().take();
 }
 
 fn chat_config(app: &AppHandle, settings: ChatSettings) -> Result<ChatConfig, String> {
@@ -193,21 +156,32 @@ fn stop_chat(state: State<ChatState>) {
 }
 
 fn main() {
+    overlay::prepare();
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .manage(Session::default())
-        .manage(Mutes::default())
+        .plugin(tauri_plugin_opener::init())
+        .plugin(overlay::hotkeys())
+        .manage(Captures::default())
         .manage(ChatState::default())
         .invoke_handler(tauri::generate_handler![
             load_settings,
             save_settings,
-            start,
-            stop,
-            set_muted,
+            listen,
+            mute,
             check_chat,
             ask,
-            stop_chat
+            stop_chat,
+            overlay::place,
+            overlay::expand,
+            overlay::set_extra,
+            overlay::collapse,
+            overlay::drag,
+            overlay::quit,
+            overlay::set_hotkey,
+            overlay::set_hidden_from_capture
         ])
+        .setup(|app| Ok(overlay::show(app)?))
+        .on_window_event(overlay::on_window_event)
         .run(tauri::generate_context!())
         .expect("failed to start Laika");
 }

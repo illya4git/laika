@@ -20,6 +20,10 @@ on one PC (RTX 3080, i5-13400), and are only a rough guide.
 - Chat: [15 Claude Code](#15-the-chat-runs-the-users-claude-code) · [16 Logins](#16-laika-never-touches-the-claude-login) ·
   [17 Processes](#17-one-process-per-conversation) · [18 Prompt](#18-the-users-prompt-is-the-system-prompt) ·
   [19 Tools](#19-tools-are-off-by-default-and-limited-by-flags) · [20 Links and images](#20-answers-show-no-links-or-images)
+- Window: [23 Overlay](#23-one-overlay-window-with-two-states) ·
+  [24 Hidden](#24-hidden-from-screen-capture-the-taskbar-and-the-tray) ·
+  [25 No Start or Stop](#25-unmuting-is-starting) · [26 One Clear](#26-one-clear-for-transcript-and-chat) ·
+  [27 Styling](#27-tailwind-lucide-and-native-controls) · [28 Credits](#28-credits-are-in-the-app)
 - [Planned](#planned) · [Possible](#possible-not-decided) · [Decided against](#decided-against)
 
 ## Platform
@@ -108,12 +112,14 @@ the audio.
 ### 8. The user says whether the model detects the language
 
 Parakeet always detects the language and ignores the one it's sent. The API has no way to ask a
-model about this, so there's a checkbox in Settings that disables the language picker.
+model about this, so the language setting offers "Detected by the model", which is the default because
+Parakeet is the default model. It replaced a checkbox that disabled a separate picker: both sent the
+same request as "Auto".
 
 An earlier version guessed from the model's name. That was removed: a guess can be wrong, and it's
 simpler if only the user changes the setting.
 
-"Auto" is less reliable than choosing a language. From the first 1.5 seconds of speech, Whisper
+Detection is less reliable than choosing a language. From the first 1.5 seconds of speech, Whisper
 turbo recognised Ukrainian in only 11 of 25 clips, mostly taking it for Russian.
 
 ### 9. Word by word, by transcribing again
@@ -146,6 +152,7 @@ without speaker recognition, and lets each side be muted. Other people aren't to
 
 The system converts both streams to 16 kHz mono, so Laika needs no resampling code. Muting closes the
 device instead of ignoring its audio, so Windows should also stop showing the microphone as in use.
+The streams start and end separately, so lines are ordered by the time of day.
 
 ### 12. Headphones are assumed
 
@@ -216,7 +223,7 @@ A process can't change its model or forget anything. When that's needed, or afte
 a new one and sends it everything still relevant. This also means that Laika relies only on
 documented flags, with no special messages for stopping or switching.
 
-Clear starts over too, and leaves out earlier answers, because they quote the cleared meeting.
+Clear starts over too, and removes earlier answers, because they quote the cleared meeting.
 
 ### 18. The user's prompt is the system prompt
 
@@ -237,6 +244,68 @@ Reading is limited to the files and folders that the user picked. "All tools" sh
 
 An answer may be shaped by what was said on a call. A link could lead somewhere harmful, and loading
 an image could send data out.
+
+## Window
+
+### 23. One overlay window with two states
+
+A meeting assistant is needed next to other apps, not instead of them. So Laika is a small bar that
+stays on top and grows into a panel. This replaced a normal window with a header. The bar is always
+visible while Laika runs, so there's nothing to bring back and no doubt whether it's listening.
+
+- **One window, not two**, so the transcript and chat need no syncing.
+- **Cut, not resized.** The user compared both on Windows. Resizing looked jittery, and cutting didn't.
+- **Translucent without blur.** Windows' acrylic blur looked like a solid background.
+- **Dark only**, because light translucent panels are hard to read over other windows.
+
+On Linux, Laika runs through XWayland, because Wayland doesn't let an app place its window, keep it on
+top or take a hotkey. Setting `GDK_BACKEND` overrides this.
+
+**Revisit** when Wayland desktops, including GNOME, support overlays for normal apps.
+
+### 24. Hidden from screen capture, the taskbar and the tray
+
+Laika shows private notes, so it shouldn't appear when the user shares their screen. Windows leaves
+protected windows out of captures. Dropdowns and tooltips are separate windows there, but tests showed
+that they're protected too. A setting turns this off, for example to report a bug with a screenshot.
+
+Linux has no way for an app to ask for this, so Settings says that Laika is visible there.
+**Revisit** when desktops offer one: KDE Plasma has a manual option since 6.6.
+
+Without a taskbar or tray entry, Quit is a button in the panel. It asks first if there's something to
+lose.
+
+### 25. Unmuting is starting
+
+A side that's on is transcribed, and one that's off isn't. Start and Stop only added a second switch
+for the same thing. Both sides are off when Laika opens, so opening it never turns on the microphone.
+
+### 26. One Clear for transcript and chat
+
+Clearing only one left a chat about a meeting that Claude no longer saw. This replaced separate
+"Clear" and "New chat" buttons. Nothing is saved, so there's a short Undo instead of a question.
+
+### 27. Tailwind, Lucide and native controls
+
+Tailwind keeps styles next to the markup. Lucide provides the icons, which replaced a few drawn in the
+code once more were needed. Dropdowns and tooltips are the browser's own: they work with the keyboard
+and are hidden from capture, so a component library would add little.
+
+### 28. Credits are in the app
+
+Flaticon requires credit for the app icon, and most open-source licences require their text to come
+with the app. Settings > About has both. The licence list is generated with each build for the system
+being built, so it can't fall behind the dependencies.
+
+The icon's link is the only one that Laika opens in the browser, and Tauri's permissions allow nothing
+else. Links in answers stay off, for the reason in
+[decision 20](#20-answers-show-no-links-or-images).
+
+[Flaticon's free licence](https://media.flaticon.com/license/license.pdf) allows the icon in software,
+with credit. It doesn't allow sublicensing it or offering the image for download, so a licence for
+Laika's code can't cover the icon. We keep it in the repository anyway, knowing that.
+
+**Revisit** if Flaticon or the author objects.
 
 ## Planned
 
@@ -272,4 +341,3 @@ Tools that change or send data would need the user's confirmation, for the reaso
 
 - **Saved server profiles.** One server at a time is enough.
 - **Fable in the model list.** It needed extra usage credits on the plan we tested.
-- **An icon library.** The few icons are drawn in the code.

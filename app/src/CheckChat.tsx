@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { checkChat, type Account, type ChatSettings } from "./api";
+import { button } from "./ui";
 
 type State = "idle" | "running" | { account: Account } | { error: string };
 
@@ -26,16 +27,16 @@ export function CheckChat({ settings }: { settings: ChatSettings }) {
   }
 
   return (
-    <div className="check-chat">
-      <button type="button" disabled={state === "running"} onClick={check}>
+    <div className="mb-3.5 grid justify-items-start gap-2">
+      <button type="button" className={button} disabled={state === "running"} onClick={check}>
         {state === "running" ? "Testing…" : "Test Claude Code"}
       </button>
-      <div role="status">
+      <div role="status" className="wrap-anywhere">
         {typeof state === "object" &&
           ("account" in state ? (
             <p>{describe(state.account)}</p>
           ) : (
-            <p className="warning sentence">{state.error}</p>
+            <p className="text-danger first-letter:uppercase">{state.error}</p>
           ))}
       </div>
       <small>Checks the command and your login, then asks {settings.model} one tiny question.</small>

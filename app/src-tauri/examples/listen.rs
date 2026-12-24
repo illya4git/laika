@@ -5,7 +5,7 @@
 #[path = "../src/audio/mod.rs"]
 mod audio;
 
-use std::{env, error::Error, sync::Arc, time::Duration};
+use std::{env, error::Error, time::Duration};
 
 use laika_core::{
     live::{self, Event, LiveConfig, Mode},
@@ -29,8 +29,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
     })?;
     let (events, mut received) = mpsc::unbounded_channel();
     for speaker in [Speaker::Me, Speaker::Others] {
-        let (capture, mut captured) =
-            audio::start(speaker, Arc::default(), |e| println!("error: {e}"));
+        let (capture, mut captured) = audio::start(speaker, |e| println!("error: {e}"));
         let (sender, input) = mpsc::channel(500);
         // Passes audio through while measuring it.
         tokio::spawn(async move {

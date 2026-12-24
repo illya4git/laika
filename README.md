@@ -1,4 +1,4 @@
-# Laika
+# <img src="app/src-tauri/icons/128x128.png" width="40" alt=""> Laika
 
 Laika is an AI meeting assistant for Windows and Linux. It transcribes both sides of a call live,
 with your microphone as "Me" and everything your PC plays as "Others", and lets you ask Claude about
@@ -21,20 +21,22 @@ you a `.deb` package to install.
 
 ## Set it up
 
-1. Open **Settings** and enter the server's URL, model and API key. The URL can be a base address
-   such as `https://api.openai.com/v1`, or the full endpoint that Azure shows.
-2. If the model always detects the language itself, as Parakeet does, tick **Model detects the
-   language itself**.
-3. For the chat, press **Test Claude Code**. If Claude Code isn't found, enter its full path as the
+1. Laika opens as a small bar at the bottom of the screen. Drag it anywhere by the dots.
+2. Open the panel with the arrows button or `Ctrl+Alt+Space`, and then **Settings**. Enter the server's
+   URL, model and API key. The URL can be a base address such as `https://api.openai.com/v1`, or the
+   full endpoint that Azure shows.
+3. For Whisper models, choose the **Language**. Parakeet always detects it.
+4. For the chat, press **Test Claude Code**. If Claude Code isn't found, enter its full path as the
    command. If it's installed in WSL2 instead of Windows, use this command:
 
    ```text
    wsl.exe -e bash -lc 'exec claude "$@"' claude
    ```
 
-4. Press **Start**.
+5. Turn on the microphone and speaker buttons to transcribe each side. Both are off when Laika opens.
+   A side that's off isn't captured or sent.
 
-The microphone and speaker buttons mute each side. A muted side isn't captured or sent.
+Laika isn't in the taskbar or tray. To quit, use the power button in the panel.
 
 ## Privacy
 
@@ -43,6 +45,8 @@ The microphone and speaker buttons mute each side. A muted side isn't captured o
 - **Transcripts and chats** are kept in memory and are gone when you close Laika.
 - **Settings**, including the API key, are stored unencrypted in `settings.json`, in
   `%APPDATA%\app.laika.desktop` on Windows and `~/.config/app.laika.desktop` on Linux.
+- **Screen sharing:** on Windows, Laika is hidden from screenshots and shared screens, unless you turn
+  that off. **On Linux, others can see it.**
 - **Tools** are off by default, so Claude can't read files or run commands unless you allow it.
 
 ## Documentation
@@ -52,3 +56,9 @@ The microphone and speaker buttons mute each side. A muted side isn't captured o
 | [Architecture](docs/architecture.md) | How Laika works, and where each part lives in the code |
 | [Decisions](docs/decisions.md) | Why it works that way, and what would change our minds |
 | [Development](docs/development.md) | How to build, run, test and change it |
+
+## Credits
+
+The app icon is from
+[Siberian icons created by Maxim Kulikov - Flaticon](https://www.flaticon.com/free-icons/siberian).
+The licences of the libraries that Laika uses are in the app, under **Settings > About**.

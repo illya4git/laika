@@ -20,10 +20,16 @@ pub struct Settings {
     /// Stored unencrypted for now.
     pub api_key: String,
     pub language: Language,
-    /// Set by the user when the model ignores `language`.
-    pub detects_language: bool,
+    /// From older files, where it overrode `language`. Never saved.
+    #[serde(skip_serializing)]
+    detects_language: bool,
     pub mode: Mode,
     pub refresh_ms: u64,
+    /// How solid the window's background is, in percent.
+    pub opacity: u8,
+    /// Opens and closes the panel from any app. Empty for none.
+    pub hotkey: String,
+    pub hide_from_capture: bool,
     pub chat: ChatSettings,
 }
 
@@ -68,10 +74,13 @@ impl Default for Settings {
             base_url: "http://127.0.0.1:8000/v1".into(),
             model: "istupakov/parakeet-tdt-0.6b-v3-onnx".into(),
             api_key: String::new(),
-            language: Language::Ukrainian,
+            language: Language::Auto,
             detects_language: false,
             mode: Mode::WordByWord,
             refresh_ms: 1000,
+            opacity: 78,
+            hotkey: "Ctrl+Alt+Space".into(),
+            hide_from_capture: true,
             chat: ChatSettings::default(),
         }
     }
@@ -86,10 +95,18 @@ impl Settings {
         }
     }
 
+    fn parse(bytes: &[u8]) -> serde_json::Result<Self> {
+        let mut settings: Self = serde_json::from_slice(bytes)?;
+        if std::mem::take(&mut settings.detects_language) {
+            settings.language = Language::Auto;
+        }
+        Ok(settings)
+    }
+
     /// Defaults if the file doesn't exist yet.
     pub fn load(path: &Path) -> io::Result<Self> {
         match fs::read(path) {
-            Ok(bytes) => Ok(serde_json::from_slice(&bytes)?),
+            Ok(bytes) => Ok(Self::parse(&bytes)?),
             Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(Self::default()),
             Err(e) => Err(e),
         }
@@ -115,6 +132,14 @@ mod tests {
     }
 
     #[test]
+    fn older_files_that_let_the_model_detect_the_language_still_do() {
+        let old = br#"{"language":"uk","detectsLanguage":true}"#;
+        assert_eq!(Settings::parse(old).unwrap().language, Language::Auto);
+        let old = br#"{"language":"uk","detectsLanguage":false}"#;
+        assert_eq!(Settings::parse(old).unwrap().language, Language::Ukrainian);
+    }
+
+    #[test]
     fn uses_the_names_the_ui_expects() {
         let json = serde_json::to_value(Settings::default()).unwrap();
         for key in [
@@ -122,14 +147,16 @@ mod tests {
             "model",
             "apiKey",
             "language",
-            "detectsLanguage",
             "mode",
             "refreshMs",
+            "opacity",
+            "hotkey",
+            "hideFromCapture",
             "chat",
         ] {
             assert!(json.get(key).is_some(), "{key}");
         }
-        assert_eq!(json["language"], "uk");
+        assert_eq!(json["language"], "auto");
         assert_eq!(json["mode"], "wordByWord");
         assert_eq!(json["chat"]["tools"], "none");
     }

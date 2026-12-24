@@ -2,6 +2,7 @@ node_modules/
 dist/
 target/
 app/src-tauri/gen/
+app/public/licenses.json
 *.log
 
 # Local test rig, not part of Laika: the app is only a client of an STT server.

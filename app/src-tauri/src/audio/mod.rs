@@ -21,7 +21,7 @@ use tokio::sync::mpsc::{channel, Receiver, Sender};
 
 const POLL: Duration = Duration::from_millis(20);
 /// Windows sends nothing while no sound plays, and a server can stall. After this long, silence is
-/// filled in so that phrases still end and both streams keep the same clock.
+/// filled in so that phrases still end and times stay right.
 const GAP: Duration = Duration::from_millis(200);
 const DEVICE_CHECK: Duration = Duration::from_secs(2);
 const RETRY: Duration = Duration::from_secs(1);
@@ -37,12 +37,10 @@ impl Drop for Capture {
 
 /// Captures the default device for `speaker` as mono samples at [`SAMPLE_RATE`].
 ///
-/// While `muted` is set, the device is released and the stream is silent.
 /// Follows changes of the default device. `on_error` is called once per
 /// problem, while capture keeps retrying.
 pub fn start(
     speaker: Speaker,
-    muted: Arc<AtomicBool>,
     on_error: impl Fn(String) + Send + 'static,
 ) -> (Capture, Receiver<Vec<i16>>) {
     let (sender, receiver) = channel(500);
@@ -53,16 +51,10 @@ pub fn start(
         let mut output = Output::new(sender);
         let mut failing = false;
         while !stop.load(Ordering::Relaxed) && output.open {
-            if muted.load(Ordering::Relaxed) {
-                failing = false;
-                thread::sleep(POLL);
-                output.fill_gap();
-                continue;
-            }
             match Stream::open(speaker) {
                 Ok(stream) => {
                     failing = false;
-                    if let Err(e) = pump(stream, &stop, &muted, &mut output) {
+                    if let Err(e) = pump(stream, &stop, &mut output) {
                         eprintln!("{speaker:?} audio stopped, reconnecting: {e}");
                     }
                 }
@@ -131,15 +123,10 @@ impl Output {
     }
 }
 
-/// Runs until stopped or muted, the default device changes, or the device fails.
-fn pump(
-    mut stream: Stream,
-    stop: &AtomicBool,
-    muted: &AtomicBool,
-    output: &mut Output,
-) -> Result<(), system::Error> {
+/// Runs until stopped, the default device changes, or the device fails.
+fn pump(mut stream: Stream, stop: &AtomicBool, output: &mut Output) -> Result<(), system::Error> {
     let mut checked = Instant::now();
-    while !stop.load(Ordering::Relaxed) && !muted.load(Ordering::Relaxed) && output.open {
+    while !stop.load(Ordering::Relaxed) && output.open {
         let samples = stream.read()?;
         if !samples.is_empty() {
             output.data(samples);

@@ -1,4 +1,5 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
+import { listen as onEvent } from "@tauri-apps/api/event";
 
 export type Speaker = "me" | "others";
 export type Language = "auto" | "uk" | "ru" | "en";
@@ -9,10 +10,13 @@ export type Settings = {
   model: string;
   apiKey: string;
   language: Language;
-  /** Set by the user when the model ignores `language`. */
-  detectsLanguage: boolean;
   mode: Mode;
   refreshMs: number;
+  /** How solid the window's background is, in percent. */
+  opacity: number;
+  /** Such as "Ctrl+Alt+Space". Empty for none. */
+  hotkey: string;
+  hideFromCapture: boolean;
   chat: ChatSettings;
 };
 
@@ -46,21 +50,21 @@ export type ErrorEvent = { type: "error"; speaker: Speaker; message: string };
 export const loadSettings = () => invoke<Settings>("load_settings");
 export const saveSettings = (settings: Settings) => invoke<void>("save_settings", { settings });
 
-export type Muted = Record<Speaker, boolean>;
-
-/** Muted streams are not captured or transcribed. Works while listening. */
-export const setMuted = (muted: Muted) => invoke<void>("set_muted", { muted });
-
-/** Resolves after `stop`, once the last words have arrived. */
-export function start(
+/**
+ * Transcribes one side of the call, replacing an earlier `listen` for it.
+ * Resolves after that or `mute`, once its last words have arrived.
+ */
+export function listen(
   settings: Settings,
-  muted: Muted,
+  speaker: Speaker,
   onEvent: (event: PhraseEvent | ErrorEvent) => void,
 ) {
   const events = new Channel<PhraseEvent | ErrorEvent>();
   events.onmessage = onEvent;
-  return invoke<void>("start", { settings, muted, events });
+  return invoke<void>("listen", { settings, speaker, events });
 }
+
+export const mute = (speaker: Speaker) => invoke<void>("mute", { speaker });
 
 /** Resolves when the answer is complete. After a failure, the next message must be fresh. */
 export function ask(
@@ -81,4 +85,24 @@ export const checkChat = (settings: ChatSettings) => invoke<Account>("check_chat
 
 export const stopChat = () => invoke<void>("stop_chat");
 
-export const stop = () => invoke<void>("stop");
+/** Where the collapsed bar is inside the window, in CSS pixels. */
+export type Bar = { x: number; y: number; width: number; height: number };
+
+/** `headroom` is the space above the panel, which it can grow into for notices. */
+export type Place = { bar: Bar; headroom: number };
+
+export const place = () => invoke<Place>("place");
+/**
+ * Makes room for the panel, with `extra` pixels above it for notices. The bar may end up elsewhere
+ * inside the window.
+ */
+export const expand = (extra: number) => invoke<Place>("expand", { extra });
+/** Changes `extra` while the panel is open. */
+export const setExtra = (extra: number) => invoke<Place>("set_extra", { extra });
+export const collapse = () => invoke<void>("collapse");
+export const drag = () => invoke<void>("drag");
+export const quit = () => invoke<void>("quit");
+export const setHotkey = (hotkey: string) => invoke<void>("set_hotkey", { hotkey });
+export const setHiddenFromCapture = (hidden: boolean) =>
+  invoke<void>("set_hidden_from_capture", { hidden });
+export const onHotkey = (action: () => void) => onEvent("hotkey", action);

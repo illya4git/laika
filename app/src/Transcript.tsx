@@ -15,41 +15,37 @@ export function Transcript({ lines, listening }: { lines: Line[]; listening: boo
 
   return (
     <div
-      className="transcript"
       ref={box}
       tabIndex={0}
       role="log"
       aria-label="Transcript"
+      className="h-full overflow-y-auto px-4 py-3 select-text"
       onScroll={(e) => {
         const el = e.currentTarget;
         following.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
       }}
     >
       {lines.length === 0 && (
-        <p className="empty">
+        <p className="text-dim">
           {listening
             ? "Listening. Text appears here when someone speaks."
-            : "Press Start to transcribe your microphone and everything your PC plays. Nothing is saved."}
+            : "Turn on your microphone or the PC's audio below to transcribe it. Nothing is saved."}
         </p>
       )}
-      {lines.map((line, i) => {
-        const previous = lines[i - 1];
-        const newSpeaker =
-          previous?.speaker !== line.speaker || previous.session.id !== line.session.id;
-        return (
-          <div key={line.key} className={`line ${line.speaker}`}>
-            {newSpeaker && (
-              <div className="who">
-                {names[line.speaker]} <time>{clock(line.startMs)}</time>
-              </div>
-            )}
-            <p className="bubble">
-              {line.stable}
-              {line.tentative && <span className="tentative"> {line.tentative}</span>}
-            </p>
-          </div>
-        );
-      })}
+      {lines.map((line, i) => (
+        <div key={line.key} className="grid grid-cols-[3.5rem_1fr] gap-x-2 py-0.5">
+          <span
+            className={`font-semibold ${line.speaker === "me" ? "text-me" : "text-others"}`}
+            title={clock(line.at)}
+          >
+            {lines[i - 1]?.speaker !== line.speaker && names[line.speaker]}
+          </span>
+          <p className="wrap-anywhere">
+            {line.stable}
+            {line.tentative && <span className="text-dim"> {line.tentative}</span>}
+          </p>
+        </div>
+      ))}
     </div>
   );
 }

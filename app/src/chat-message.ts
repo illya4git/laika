@@ -1,9 +1,10 @@
-import { clock, type Line } from "./lines";
+import type { Line } from "./lines";
 
 export type Message = {
+  id: number;
   question: string;
-  /** How often the transcript had been cleared when this was asked. */
-  cleared: number;
+  /** Goes up with each Clear, which hides everything older. */
+  epoch: number;
   answer: string;
   /** What Claude is doing, shown until the next text arrives. */
   tool?: string;
@@ -20,15 +21,15 @@ const dateAndTime = (date: Date) =>
   date.toLocaleString("en-GB", { dateStyle: "full", timeStyle: "short" });
 
 function transcript(lines: Line[]) {
-  let session: number | undefined;
+  let day: string | undefined;
   return lines
     .map((line) => {
-      const { id, startedAt } = line.session;
-      const header = id === session ? "" : `Recording started ${dateAndTime(startedAt)}\n`;
-      session = id;
-      const time = new Date(startedAt.getTime() + line.startMs).toLocaleTimeString("en-GB");
+      const date = new Date(line.at);
+      const today = date.toLocaleDateString("en-GB", { dateStyle: "full" });
+      const header = today === day ? "" : `${today}\n`;
+      day = today;
       const speaker = line.speaker === "me" ? "Me" : "Others";
-      return `${header}[${clock(line.startMs)} | ${time}] ${speaker}: ${textOf(line)}`;
+      return `${header}[${date.toLocaleTimeString("en-GB")}] ${speaker}: ${textOf(line)}`;
     })
     .join("\n");
 }
