@@ -20,7 +20,7 @@ on one PC (RTX 3080, i5-13400), and are only a rough guide.
 - Chat: [15 Claude Code](#15-the-chat-runs-the-users-claude-code) · [16 Logins](#16-laika-never-touches-the-claude-login) ·
   [17 Processes](#17-one-process-per-conversation) · [18 Prompt](#18-the-users-prompt-is-the-system-prompt) ·
   [19 Tools](#19-tools-are-off-by-default-and-limited-by-flags) · [20 Links and images](#20-answers-show-no-links-or-images)
-- [Planned](#planned) · [Decided against](#decided-against)
+- [Planned](#planned) · [Possible](#possible-not-decided) · [Decided against](#decided-against)
 
 ## Platform
 
@@ -240,15 +240,33 @@ an image could send data out.
 
 ## Planned
 
-1. **Antigravity CLI** as a second chat provider. In December 2026 its terms allowed running the
-   unmodified program behind another interface. We found no documented way to turn off its tools or
-   to stop it saving conversations.
+1. **Antigravity CLI** as a second chat provider. Its terms allow running the unmodified program
+   behind another interface. See [Possible](#possible-not-decided) for what its docs offer.
 2. **A polished `.deb` package**, before sharing it:
    - declare the minimum `libc6`, so `apt` refuses systems that are too old
    - add a licence file, once a licence is chosen, and a maintainer with a name and email
    - add a long description and a changelog, and strip debug symbols
    - consider an `apt` repository, because there are no automatic updates
 3. **An OpenAI-style chat API**, for API keys and local models. Much later.
+
+## Possible, not decided
+
+Findings from December 2026, kept for when we come back to them. Nothing here is a decision.
+
+**Laika could give the AI its own tools**, for example to search the transcript or note action items.
+Both CLIs support MCP, the standard way to add tools.
+
+- **Claude Code: tried.** Claude in WSL2 called a stand-in tool that ran on Windows and answered from
+  it. `--safe-mode`, which Laika uses today, blocks such tools.
+- **Antigravity: from its docs only.** Its
+  [ACP server](https://antigravity.google/docs/ide/extensions/acp/) lets an app add MCP servers for
+  one session, answer permission requests, and choose the model and thinking level. A
+  [custom agent](https://antigravity.google/docs/subagents/) can leave out the standard tools and
+  system prompt. Conversations are saved on disk and can be deleted, but we found no way to turn
+  saving off.
+
+Tools that change or send data would need the user's confirmation, for the reason given in
+[decision 19](#19-tools-are-off-by-default-and-limited-by-flags).
 
 ## Decided against
 
