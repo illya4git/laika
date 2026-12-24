@@ -6,7 +6,7 @@ Run `npm` commands from `app`, and `cargo` commands from the repository root.
 
 ## Build on Linux
 
-Linux support is in progress. On Debian 13 you need Node, Rust 1.95 or later from `rustup`, and:
+On Debian 13 you need Node, Rust 1.95 or later from `rustup`, and:
 
 ```sh
 sudo apt install build-essential libwebkit2gtk-4.1-dev libpulse-dev librsvg2-dev
@@ -17,6 +17,16 @@ cd app && npm install
 |---|---|
 | `npm run linux:dev` | Debug build with live reload for the UI and Rust |
 | `npm run linux:build` | Release build: `target/release/laika` |
+| `npm run linux:deb` | Debian package in `target/release/bundle/deb` |
+
+Install the package from the repository root with
+`sudo apt install ./target/release/bundle/deb/laika_0.1.0_amd64.deb`, and remove it with
+`sudo apt remove laika`. Your settings stay. Installing the same version again needs `--reinstall`.
+
+- A package only works on systems at least as new as the one it was built on.
+- `tauri.linux.conf.json` changes the product name to `laika`, so that the menu entry becomes
+  `laika.desktop`. Wayland desktops use that name to find the window's icon. The name people see comes
+  from `laika.desktop`.
 
 ## Build for Windows from WSL2
 

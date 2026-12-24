@@ -26,8 +26,8 @@ on one PC (RTX 3080, i5-13400), and are only a rough guide.
 ### 1. Windows and Linux
 
 Capturing PC audio needs separate code on each system. This lives in `audio/windows.rs` and
-`audio/linux.rs`, behind the same few functions. Linux support is in progress, for Debian with KDE
-Plasma or GNOME first. It replaces "Windows first", when only Windows was supported.
+`audio/linux.rs`, behind the same few functions. Linux support is for Debian with KDE Plasma or GNOME
+first, as a `.deb` package. It replaces "Windows first", when only Windows was supported.
 
 **Revisit** when there's demand for macOS.
 
@@ -161,7 +161,7 @@ What a cloud server or Anthropic keeps is up to them.
 ### 14. Settings are plain text
 
 The API key is stored unencrypted, to keep the prototype simple. **Revisit** before a public
-release. Windows Credential Manager is the obvious place.
+release. Windows Credential Manager and the Secret Service on Linux are the obvious places.
 
 ## Chat
 

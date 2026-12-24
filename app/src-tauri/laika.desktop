@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Laika
+GenericName=Meeting Assistant
+Comment={{comment}}
+Exec={{exec}}
+Icon={{icon}}
+StartupWMClass={{exec}}
+Categories={{categories}}
+Keywords=meeting;transcription;call;
+Terminal=false
