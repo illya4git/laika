@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { CheckChat } from "./CheckChat";
 import { open } from "@tauri-apps/plugin-dialog";
-import type { ChatSettings, Settings, Tools } from "./api";
+import type { ChatSettings, Mode, Settings, Tools } from "./api";
 
 type Props = { settings: Settings; onSave: (settings: Settings) => void; onClose: () => void };
 
@@ -58,21 +59,34 @@ export function SettingsDialog({ settings, onSave, onClose }: Props) {
           <small>Leave empty if the server doesn't need one. It's stored unencrypted on this PC.</small>
         </label>
         <label>
-          Word-by-word refresh, in seconds
-          <input
-            type="number"
-            required
-            min={0.5}
-            max={10}
-            step={0.1}
-            defaultValue={draft.refreshMs / 1000}
-            onChange={(e) => {
-              const seconds = e.target.valueAsNumber;
-              if (seconds) setDraft({ ...draft, refreshMs: Math.round(seconds * 1000) });
-            }}
-          />
-          <small>Higher values send fewer requests, which helps slow servers and lowers cloud costs.</small>
+          Show text
+          <select
+            value={draft.mode}
+            onChange={(e) => setDraft({ ...draft, mode: e.target.value as Mode })}
+          >
+            <option value="wordByWord">Word by word</option>
+            <option value="phraseByPhrase">Phrase by phrase</option>
+          </select>
+          <small>Phrase by phrase sends one request per phrase, so it's the cheaper choice.</small>
         </label>
+        {draft.mode === "wordByWord" && (
+          <label>
+            Word-by-word refresh, in seconds
+            <input
+              type="number"
+              required
+              min={0.5}
+              max={10}
+              step={0.1}
+              defaultValue={draft.refreshMs / 1000}
+              onChange={(e) => {
+                const seconds = e.target.valueAsNumber;
+                if (seconds) setDraft({ ...draft, refreshMs: Math.round(seconds * 1000) });
+              }}
+            />
+            <small>Higher values send fewer requests, which helps slow servers and lowers cloud costs.</small>
+          </label>
+        )}
         <h2>AI chat</h2>
         <label>
           Prompt
@@ -136,6 +150,8 @@ export function SettingsDialog({ settings, onSave, onClose }: Props) {
             claude.
           </small>
         </label>
+        {/* A new command or model needs a new test. */}
+        <CheckChat key={`${chat.command}\n${chat.model}`} settings={chat} />
         <div className="actions">
           <button type="button" onClick={() => dialog.current?.close()}>
             Cancel

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import * as api from "./api";
-import type { Language, Mode, Settings } from "./api";
+import type { Language, Muted, Settings, Speaker } from "./api";
 import { Chat } from "./Chat";
 import { SettingsDialog } from "./SettingsDialog";
+import { StreamButton } from "./StreamButton";
 import { Transcript } from "./Transcript";
 import { applyPhrase, type Line } from "./lines";
 
@@ -12,9 +13,12 @@ export function App() {
   const [settings, setSettings] = useState<Settings>();
   const [status, setStatus] = useState<Status>("idle");
   const [lines, setLines] = useState<Line[]>([]);
+  const [muted, setMuted] = useState<Muted>({ me: false, others: false });
   const [error, setError] = useState<string>();
   const [editing, setEditing] = useState(false);
-  const session = useRef(0);
+  const sessions = useRef(0);
+  // Counts uses of Clear, so the chat knows to forget what came before.
+  const [cleared, setCleared] = useState(0);
 
   useEffect(() => {
     api.loadSettings().then(setSettings, (e) => setError(String(e)));
@@ -26,19 +30,25 @@ export function App() {
   }
 
   async function start(current: Settings) {
-    const id = ++session.current;
+    const session = { id: ++sessions.current, startedAt: new Date() };
     setError(undefined);
     setStatus("listening");
     try {
       const language = current.detectsLanguage ? "auto" : current.language;
-      await api.start({ ...current, language }, (event) => {
+      await api.start({ ...current, language }, muted, (event) => {
         if (event.type === "error") setError(event.message);
-        else setLines((old) => applyPhrase(old, id, event));
+        else setLines((old) => applyPhrase(old, session, event));
       });
     } catch (e) {
       setError(String(e));
     }
     setStatus("idle");
+  }
+
+  function toggle(speaker: Speaker) {
+    const next = { ...muted, [speaker]: !muted[speaker] };
+    setMuted(next);
+    api.setMuted(next).catch((e) => setError(String(e)));
   }
 
   function stop() {
@@ -61,6 +71,16 @@ export function App() {
             {idle ? "Start" : "Finishing…"}
           </button>
         )}
+        <div className="streams" role="group" aria-label="Streams to transcribe">
+          {(["me", "others"] as const).map((speaker) => (
+            <StreamButton
+              key={speaker}
+              speaker={speaker}
+              muted={muted[speaker]}
+              onToggle={() => toggle(speaker)}
+            />
+          ))}
+        </div>
         {settings && (
           <>
             <label>
@@ -78,19 +98,12 @@ export function App() {
                 <option value="auto">Auto</option>
               </select>
             </label>
-            <label>
-              Show text
-              <select
-                value={settings.mode}
-                disabled={!idle}
-                onChange={(e) => update({ ...settings, mode: e.target.value as Mode })}
-              >
-                <option value="wordByWord">Word by word</option>
-                <option value="phraseByPhrase">Phrase by phrase</option>
-              </select>
-            </label>
             <span className="spacer" />
-            <button disabled={!lines.length || !idle} onClick={() => setLines([])}>
+            <button disabled={!lines.length || !idle} onClick={() => {
+                setLines([]);
+                setCleared(cleared + 1);
+              }}
+            >
               Clear
             </button>
             <button disabled={!idle} onClick={() => setEditing(true)}>
@@ -110,8 +123,9 @@ export function App() {
         {settings && (
           <Chat
             lines={lines}
+            cleared={cleared}
             settings={settings.chat}
-            onModel={(model) => update({ ...settings, chat: { ...settings.chat, model } })}
+            onChange={(change) => update({ ...settings, chat: { ...settings.chat, ...change } })}
           />
         )}
       </main>

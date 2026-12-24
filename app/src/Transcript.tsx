@@ -35,7 +35,7 @@ export function Transcript({ lines, listening }: { lines: Line[]; listening: boo
       {lines.map((line, i) => {
         const previous = lines[i - 1];
         const newSpeaker =
-          previous?.speaker !== line.speaker || previous.session !== line.session;
+          previous?.speaker !== line.speaker || previous.session.id !== line.session.id;
         return (
           <div key={line.key} className={`line ${line.speaker}`}>
             {newSpeaker && (

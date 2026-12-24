@@ -37,10 +37,12 @@ impl Drop for Capture {
 
 /// Captures the default device for `speaker` as mono samples at [`SAMPLE_RATE`].
 ///
+/// While `muted` is set, the device is released and the stream is silent.
 /// Follows changes of the default device. `on_error` is called once per
 /// problem, while capture keeps retrying.
 pub fn start(
     speaker: Speaker,
+    muted: Arc<AtomicBool>,
     on_error: impl Fn(String) + Send + 'static,
 ) -> (Capture, Receiver<Vec<i16>>) {
     let (sender, receiver) = channel(500);
@@ -52,10 +54,16 @@ pub fn start(
         let mut output = Output::new(sender);
         let mut failing = false;
         while !stop.load(Ordering::Relaxed) && output.open {
+            if muted.load(Ordering::Relaxed) {
+                failing = false;
+                thread::sleep(POLL);
+                output.fill_gap();
+                continue;
+            }
             match Stream::open(speaker) {
                 Ok(stream) => {
                     failing = false;
-                    if let Err(e) = stream.pump(&stop, &mut output) {
+                    if let Err(e) = stream.pump(&stop, &muted, &mut output) {
                         eprintln!("{speaker:?} audio stopped, reconnecting: {e}");
                     }
                 }
@@ -156,11 +164,16 @@ impl Stream {
         })
     }
 
-    /// Runs until told to stop, the default device changes, or the device fails.
-    fn pump(&self, stop: &AtomicBool, output: &mut Output) -> Result<(), WasapiError> {
+    /// Runs until stopped or muted, the default device changes, or the device fails.
+    fn pump(
+        &self,
+        stop: &AtomicBool,
+        muted: &AtomicBool,
+        output: &mut Output,
+    ) -> Result<(), WasapiError> {
         let mut bytes = VecDeque::new();
         let mut checked = Instant::now();
-        while !stop.load(Ordering::Relaxed) && output.open {
+        while !stop.load(Ordering::Relaxed) && !muted.load(Ordering::Relaxed) && output.open {
             while self.capture.get_next_packet_size()?.unwrap_or(0) > 0 {
                 self.capture.read_from_device_to_deque(&mut bytes)?;
                 let samples = bytes

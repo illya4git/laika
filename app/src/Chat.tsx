@@ -6,21 +6,36 @@ import { buildMessage, type Message, type Sent } from "./chat-message";
 import type { Line } from "./lines";
 
 const models = [
-  ["haiku", "Haiku (fastest)"],
+  ["haiku", "Haiku"],
   ["sonnet", "Sonnet"],
   ["opus", "Opus"],
-  ["fable", "Fable"],
 ];
 
-type Props = { lines: Line[]; settings: ChatSettings; onModel: (model: string) => void };
+const efforts = [
+  ["", "Default"],
+  ["low", "Low"],
+  ["medium", "Medium"],
+  ["high", "High"],
+  ["xhigh", "Extra high"],
+  ["max", "Max"],
+];
 
-export function Chat({ lines, settings, onModel }: Props) {
+type Props = {
+  lines: Line[];
+  cleared: number;
+  settings: ChatSettings;
+  onChange: (change: Partial<ChatSettings>) => void;
+};
+
+const forgotten = <p className="divider">Transcript cleared. Claude no longer sees the chat above.</p>;
+
+export function Chat({ lines, cleared, settings, onChange }: Props) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState("");
   const box = useRef<HTMLDivElement>(null);
   const following = useRef(true);
-  // The running conversation: the settings it started with and what it has seen.
-  const live = useRef<{ settings: string; sent: Sent }>(undefined);
+  // The running conversation: what it was started with and what it has seen.
+  const live = useRef<{ key: string; sent: Sent }>(undefined);
   const running = messages.at(-1)?.state === "running";
 
   useLayoutEffect(() => {
@@ -34,19 +49,20 @@ export function Chat({ lines, settings, onModel }: Props) {
   async function ask() {
     const question = draft.trim();
     if (!question || running) return;
-    // Changed settings need a new process, which then gets the whole story.
-    const key = JSON.stringify(settings);
-    const fresh = live.current?.settings !== key;
+    // Changed settings or a cleared transcript need a new process, because the
+    // old one can't change or forget. It then gets everything still relevant.
+    const key = JSON.stringify([settings, cleared]);
+    const fresh = live.current?.key !== key;
     const { text, sent } = buildMessage(
       question,
       lines,
-      messages,
+      messages.filter((m) => m.cleared === cleared),
       live.current?.sent ?? new Map(),
       fresh,
     );
     setDraft("");
     following.current = true;
-    setMessages([...messages, { question, answer: "", state: "running" }]);
+    setMessages([...messages, { question, cleared, answer: "", state: "running" }]);
     try {
       await api.ask(settings, text, fresh, (event) =>
         updateLast((m) =>
@@ -55,7 +71,7 @@ export function Chat({ lines, settings, onModel }: Props) {
             : { tool: event.name },
         ),
       );
-      live.current = { settings: key, sent };
+      live.current = { key, sent };
       updateLast(() => ({ state: "done", tool: undefined }));
     } catch (e) {
       live.current = undefined;
@@ -89,6 +105,7 @@ export function Chat({ lines, settings, onModel }: Props) {
         )}
         {messages.map((m, i) => (
           <div key={i} style={{ display: "contents" }}>
+            {i > 0 && messages[i - 1].cleared !== m.cleared && forgotten}
             <div className="question">{m.question}</div>
             <div className="answer">
               {/* Links and images stay out: the answer may be shaped by what was said on a call. */}
@@ -107,6 +124,7 @@ export function Chat({ lines, settings, onModel }: Props) {
             </div>
           </div>
         ))}
+        {messages.length > 0 && messages.at(-1)?.cleared !== cleared && forgotten}
       </div>
       <form
         className="ask"
@@ -128,14 +146,37 @@ export function Chat({ lines, settings, onModel }: Props) {
             }
           }}
         />
+        {running ? (
+          <button type="button" className="stop" onClick={() => api.stopChat()}>
+            Stop
+          </button>
+        ) : (
+          <button type="submit" className="primary" disabled={!draft.trim()}>
+            Ask
+          </button>
+        )}
         <div className="row">
           <select
             aria-label="Model"
+            title="Model"
             value={settings.model}
             disabled={running}
-            onChange={(e) => onModel(e.target.value)}
+            onChange={(e) => onChange({ model: e.target.value })}
           >
             {models.map(([id, name]) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Effort"
+            title="Effort: higher levels think longer and use more of your plan"
+            value={settings.effort}
+            disabled={running}
+            onChange={(e) => onChange({ effort: e.target.value })}
+          >
+            {efforts.map(([id, name]) => (
               <option key={id} value={id}>
                 {name}
               </option>
@@ -151,16 +192,6 @@ export function Chat({ lines, settings, onModel }: Props) {
           >
             New chat
           </button>
-          <span className="spacer" />
-          {running ? (
-            <button type="button" className="stop" onClick={() => api.stopChat()}>
-              Stop
-            </button>
-          ) : (
-            <button type="submit" className="primary" disabled={!draft.trim()}>
-              Ask
-            </button>
-          )}
         </div>
       </form>
     </section>

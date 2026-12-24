@@ -1,0 +1,44 @@
+import { useState } from "react";
+import { checkChat, type Account, type ChatSettings } from "./api";
+
+type State = "idle" | "running" | { account: Account } | { error: string };
+
+function describe({ email, plan, expiresAt }: Account) {
+  const parts = ["Claude Code works."];
+  if (email) parts.push(`Signed in as ${email}${plan ? ` (${plan} plan)` : ""}.`);
+  if (expiresAt) {
+    const date = new Date(expiresAt).toLocaleDateString("en-GB", { dateStyle: "long" });
+    parts.push(`Your login expires by ${date}.`);
+  }
+  return parts.join(" ");
+}
+
+export function CheckChat({ settings }: { settings: ChatSettings }) {
+  const [state, setState] = useState<State>("idle");
+
+  async function check() {
+    setState("running");
+    try {
+      setState({ account: await checkChat(settings) });
+    } catch (e) {
+      setState({ error: String(e) });
+    }
+  }
+
+  return (
+    <div className="check-chat">
+      <button type="button" disabled={state === "running"} onClick={check}>
+        {state === "running" ? "Testing…" : "Test Claude Code"}
+      </button>
+      <div role="status">
+        {typeof state === "object" &&
+          ("account" in state ? (
+            <p>{describe(state.account)}</p>
+          ) : (
+            <p className="warning sentence">{state.error}</p>
+          ))}
+      </div>
+      <small>Checks the command and your login, then asks {settings.model} one tiny question.</small>
+    </div>
+  );
+}

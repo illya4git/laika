@@ -4,14 +4,23 @@
 mod audio;
 mod settings;
 
-use std::{fs, path::PathBuf, sync::Mutex, time::Duration};
+use std::{
+    fs,
+    path::PathBuf,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, Mutex,
+    },
+    time::Duration,
+};
 
 use laika_core::{
-    chat::{Chat, ChatConfig, ChatEvent},
+    chat::{self, Account, Chat, ChatConfig, ChatEvent},
     live::{self, Event, LiveConfig},
     stt::SttClient,
     Speaker,
 };
+use serde::Deserialize;
 use settings::{ChatSettings, Settings};
 use tauri::{async_runtime, ipc::Channel, AppHandle, Manager, State};
 use tokio::sync::{mpsc::unbounded_channel, Mutex as AsyncMutex, Notify};
@@ -19,6 +28,33 @@ use tokio::sync::{mpsc::unbounded_channel, Mutex as AsyncMutex, Notify};
 /// The running captures. Dropping them ends the session.
 #[derive(Default)]
 struct Session(Mutex<Vec<audio::Capture>>);
+
+/// Which streams the user has muted, whether or not a session is running.
+#[derive(Default)]
+struct Mutes {
+    me: Arc<AtomicBool>,
+    others: Arc<AtomicBool>,
+}
+
+#[derive(Deserialize)]
+struct Muted {
+    me: bool,
+    others: bool,
+}
+
+impl Mutes {
+    fn set(&self, muted: &Muted) {
+        self.me.store(muted.me, Ordering::Relaxed);
+        self.others.store(muted.others, Ordering::Relaxed);
+    }
+
+    fn of(&self, speaker: Speaker) -> Arc<AtomicBool> {
+        match speaker {
+            Speaker::Me => self.me.clone(),
+            Speaker::Others => self.others.clone(),
+        }
+    }
+}
 
 #[derive(Default)]
 struct ChatState {
@@ -49,7 +85,9 @@ fn save_settings(app: AppHandle, settings: Settings) -> Result<(), String> {
 #[tauri::command]
 async fn start(
     session: State<'_, Session>,
+    mutes: State<'_, Mutes>,
     settings: Settings,
+    muted: Muted,
     events: Channel<Event>,
 ) -> Result<(), String> {
     let client = SttClient::new(settings.stt()).map_err(|e| e.to_string())?;
@@ -59,9 +97,10 @@ async fn start(
         if !captures.is_empty() {
             return Err("already listening".into());
         }
+        mutes.set(&muted);
         for speaker in [Speaker::Me, Speaker::Others] {
             let errors = sender.clone();
-            let (capture, samples) = audio::start(speaker, move |message| {
+            let (capture, samples) = audio::start(speaker, mutes.of(speaker), move |message| {
                 let _ = errors.send(Event::Error { speaker, message });
             });
             captures.push(capture);
@@ -86,8 +125,34 @@ async fn start(
 }
 
 #[tauri::command]
+fn set_muted(mutes: State<Mutes>, muted: Muted) {
+    mutes.set(&muted);
+}
+
+#[tauri::command]
 fn stop(session: State<Session>) {
     session.0.lock().unwrap().clear();
+}
+
+fn chat_config(app: &AppHandle, settings: ChatSettings) -> Result<ChatConfig, String> {
+    let folder = app.path().app_local_data_dir().map_err(|e| e.to_string())?;
+    let folder = folder.join("chat");
+    fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
+    Ok(ChatConfig {
+        command: settings.command,
+        model: settings.model,
+        effort: settings.effort,
+        prompt: settings.prompt,
+        tools: settings.tools,
+        context: settings.context,
+        folder,
+    })
+}
+
+#[tauri::command]
+async fn check_chat(app: AppHandle, settings: ChatSettings) -> Result<Account, String> {
+    let config = chat_config(&app, settings)?;
+    chat::check(&config).await.map_err(|e| e.to_string())
 }
 
 /// Sends a chat message, returning when the answer is complete.
@@ -106,17 +171,7 @@ async fn ask(
     let mut slot = state.chat.lock().await;
     if fresh {
         *slot = None;
-        let folder = app.path().app_local_data_dir().map_err(|e| e.to_string())?;
-        let folder = folder.join("chat");
-        fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
-        let config = ChatConfig {
-            command: settings.command,
-            model: settings.model,
-            prompt: settings.prompt,
-            tools: settings.tools,
-            context: settings.context,
-            folder,
-        };
+        let config = chat_config(&app, settings)?;
         *slot = Some(Chat::start(&config).map_err(|e| e.to_string())?);
     }
     let chat = slot.as_mut().ok_or("this chat has ended")?;
@@ -141,12 +196,15 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(Session::default())
+        .manage(Mutes::default())
         .manage(ChatState::default())
         .invoke_handler(tauri::generate_handler![
             load_settings,
             save_settings,
             start,
             stop,
+            set_muted,
+            check_chat,
             ask,
             stop_chat
         ])

@@ -32,6 +32,8 @@ pub struct Settings {
 pub struct ChatSettings {
     pub command: String,
     pub model: String,
+    /// Empty for the model's default.
+    pub effort: String,
     pub prompt: String,
     pub tools: Tools,
     pub context: Vec<PathBuf>,
@@ -43,6 +45,7 @@ impl Default for ChatSettings {
             // A login shell, because Claude Code installs outside the default path.
             command: r#"wsl.exe -e bash -lc 'exec claude "$@"' claude"#.into(),
             model: "sonnet".into(),
+            effort: String::new(),
             prompt: "You are Laika, a meeting assistant. Answer questions about the meeting \
                      briefly, in the language of the question. If the transcript doesn't \
                      contain the answer, say so."

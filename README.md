@@ -8,7 +8,7 @@ Windows or WSL2.
 
 Laika is a client: it needs a speech-to-text server with an OpenAI-style
 `/audio/transcriptions` endpoint, local or cloud. Set its URL, model and API key under Settings,
-then press Start. Wear headphones, or your microphone will also pick up the other people.
+then press Start. The microphone and speaker buttons mute each side separately; a muted side isn't captured or sent. Wear headphones, or your microphone will also pick up the other people.
 
 ### AI chat
 
@@ -16,6 +16,7 @@ The chat runs the official [Claude Code](https://code.claude.com) in the backgro
 account you're signed in to there. Laika never handles that login. Install Claude Code and sign in
 first. Laika looks for it in WSL2 by default; if yours is installed on Windows, change the command
 in Settings to `claude`.
+**Test Claude Code** in Settings checks the command and the login.
 
 The transcript goes to Claude only when you ask a question. Claude has no tools unless you allow
 them in Settings, where you can also change the prompt and add context files.
