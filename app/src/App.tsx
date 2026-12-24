@@ -7,6 +7,7 @@ import { SettingsView } from "./SettingsView";
 import { Transcript } from "./Transcript";
 import { button, primaryButton } from "./ui";
 import { useChat } from "./useChat";
+import { useFiles } from "./useFiles";
 import { usePanel } from "./usePanel";
 import { useTranscript } from "./useTranscript";
 
@@ -47,6 +48,7 @@ export function App() {
   const { place, open, setPanel, style } = usePanel(noticeHeight, setError);
   const transcript = useTranscript(setError);
   const chat = useChat();
+  const context = useFiles(setError);
   const lines = transcript.lines.filter((l) => l.epoch >= epoch.shownFrom);
   const messages = chat.messages.filter((m) => m.epoch >= epoch.shownFrom);
   const { on, listen, forget: forgetLines } = transcript;
@@ -225,10 +227,22 @@ export function App() {
               <Chat
                 messages={messages}
                 settings={settings.chat}
+                files={context.files}
+                addingFiles={context.adding}
                 visible={open && !editing}
                 onAsk={(question) =>
-                  chat.ask(question, settings.chat, lines, messages, epoch.current, epoch.shownFrom)
+                  chat.ask(
+                    question,
+                    settings.chat,
+                    lines,
+                    context.files,
+                    messages,
+                    epoch.current,
+                    epoch.shownFrom,
+                  )
                 }
+                onAddFiles={context.pick}
+                onRemoveFiles={context.remove}
                 onChange={(change) => save({ ...settings, chat: { ...settings.chat, ...change } })}
               />
             )}

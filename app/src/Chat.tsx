@@ -1,21 +1,39 @@
-import { ArrowUp, Square } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ArrowUp, Paperclip, Square } from "lucide-react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import Markdown from "react-markdown";
-import { stopChat, type ChatSettings, type ProgramSettings } from "./api";
+import { stopChat, type ChatSettings, type ContextFile, type ProgramSettings } from "./api";
 import type { Message } from "./chat-message";
+import { FilesPane } from "./FilesPane";
 import { effortOptions, providers } from "./providers";
 import { IconButton, Select } from "./ui";
 
 type Props = {
   messages: Message[];
   settings: ChatSettings;
+  files: ContextFile[];
+  addingFiles: boolean;
   /** Whether the user can see the chat. The question field is focused when that starts. */
   visible: boolean;
   onAsk: (question: string) => void;
+  onAddFiles: () => void;
+  onRemoveFiles: (names: string[]) => void;
   onChange: (change: Partial<ChatSettings>) => void;
 };
 
-export function Chat({ messages, settings, visible, onAsk, onChange }: Props) {
+export function Chat({
+  messages,
+  settings,
+  files,
+  addingFiles,
+  visible,
+  onAsk,
+  onAddFiles,
+  onRemoveFiles,
+  onChange,
+}: Props) {
+  const [showFiles, setShowFiles] = useState(false);
+  const filesButton = useRef<HTMLButtonElement>(null);
+  const filesId = useId();
   const [draft, setDraft] = useState("");
   const box = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
@@ -90,6 +108,20 @@ export function Chat({ messages, settings, visible, onAsk, onChange }: Props) {
           </div>
         ))}
       </div>
+      {showFiles && (
+        <FilesPane
+          id={filesId}
+          files={files}
+          adding={addingFiles}
+          provider={provider}
+          onAdd={onAddFiles}
+          onRemove={onRemoveFiles}
+          onClose={() => {
+            setShowFiles(false);
+            filesButton.current?.focus();
+          }}
+        />
+      )}
       <form
         className="mx-2.5 rounded-xl border border-line bg-white/5 p-1.5 focus-within:border-accent/60"
         onSubmit={(e) => {
@@ -130,6 +162,25 @@ export function Chat({ messages, settings, visible, onAsk, onChange }: Props) {
             onChange={(e) => change({ effort: e.target.value })}
           />
           <span className="flex-1" />
+          <span className="relative">
+            <IconButton
+              ref={filesButton}
+              icon={Paperclip}
+              label={files.length ? `Files for the AI: ${files.length}` : "Files for the AI"}
+              aria-expanded={showFiles}
+              aria-controls={showFiles ? filesId : undefined}
+              className={showFiles ? "bg-white/10" : ""}
+              onClick={() => setShowFiles(!showFiles)}
+            />
+            {files.length > 0 && (
+              <span
+                aria-hidden
+                className="pointer-events-none absolute top-0 right-0 min-w-4 rounded-full bg-accent px-1 text-center text-[10px] leading-4 font-medium text-black"
+              >
+                {files.length}
+              </span>
+            )}
+          </span>
           {running ? (
             <IconButton icon={Square} label="Stop the answer" onClick={() => stopChat()} />
           ) : (

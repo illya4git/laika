@@ -1,13 +1,11 @@
-import { open } from "@tauri-apps/plugin-dialog";
-import { X } from "lucide-react";
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { About } from "./About";
-import type { ChatSettings, Language, Mode, Provider, Settings, Tools } from "./api";
+import type { ChatSettings, Language, Mode, Provider, Settings } from "./api";
 import { CheckChat } from "./CheckChat";
 import { HotkeyField } from "./HotkeyField";
 import { providerOptions, providers } from "./providers";
-import { button, IconButton, primaryButton, Select } from "./ui";
+import { button, primaryButton, Select } from "./ui";
 
 const windows = navigator.userAgent.includes("Windows");
 
@@ -21,12 +19,6 @@ const languages = [
 const modes = [
   ["wordByWord", "Word by word"],
   ["phraseByPhrase", "Phrase by phrase"],
-] as const;
-
-const tools = [
-  ["none", "None"],
-  ["readFiles", "Read the files below"],
-  ["all", "All tools"],
 ] as const;
 
 const tabs = [
@@ -65,11 +57,6 @@ export function SettingsView({ settings, onOpacity, onSave, onClose }: Props) {
   const { command, model } = chat[chat.provider];
   const setChat = (change: Partial<ChatSettings>) =>
     setDraft((old) => ({ ...old, chat: { ...old.chat, ...change } }));
-
-  async function addContext(directory: boolean) {
-    const picked = await open({ directory, multiple: true });
-    if (picked) setChat({ context: [...new Set([...chat.context, ...picked])] });
-  }
 
   const panel = (id: Tab) => ({
     id: `panel-${id}`,
@@ -149,7 +136,7 @@ export function SettingsView({ settings, onOpacity, onSave, onClose }: Props) {
               onChange={(e) => set({ hideFromCapture: e.target.checked })}
             />
             Hide from screenshots and screen sharing
-            <small>File pickers opened from Settings still show.</small>
+            <small>The window for choosing files still shows.</small>
           </label>
         ) : (
           <p className="mb-3.5 text-warn">
@@ -235,48 +222,20 @@ export function SettingsView({ settings, onOpacity, onSave, onClose }: Props) {
           />
           <small>Instructions for the whole chat, sent as {name}'s system prompt.</small>
         </label>
-        <label>
-          Tools
-          <Select
-            className="field"
-            options={tools}
-            value={chat.tools}
-            onChange={(e) => setChat({ tools: e.target.value as Tools })}
+        <label className="check">
+          <input
+            type="checkbox"
+            className="accent-accent"
+            checked={chat.allTools}
+            onChange={(e) => setChat({ allTools: e.target.checked })}
           />
-          {chat.tools === "all" && (
-            <small className="text-warn!">
-              {name} can run commands and change files on this PC. Something said on a call could trick
-              it into doing so.
-            </small>
-          )}
+          Allow all tools
+          <small className={chat.allTools ? "text-warn!" : ""}>
+            {chat.allTools
+              ? `${name} can run commands and change files on this PC. Something said on a call could trick it into doing so.`
+              : `Without this, ${name} can only read the files that you add in the chat.`}
+          </small>
         </label>
-        {chat.tools !== "none" && (
-          <div className="mb-3.5 grid gap-1.5">
-            Context files and folders
-            {chat.context.length > 0 && (
-              <ul>
-                {chat.context.map((path) => (
-                  <li key={path} className="flex items-center justify-between gap-2">
-                    <span className="wrap-anywhere">{path}</span>
-                    <IconButton
-                      icon={X}
-                      label={`Remove ${path}`}
-                      onClick={() => setChat({ context: chat.context.filter((p) => p !== path) })}
-                    />
-                  </li>
-                ))}
-              </ul>
-            )}
-            <div className="flex gap-2">
-              <button type="button" className={button} onClick={() => addContext(false)}>
-                Add files
-              </button>
-              <button type="button" className={button} onClick={() => addContext(true)}>
-                Add folder
-              </button>
-            </div>
-          </div>
-        )}
         <hr />
         <label>
           Provider

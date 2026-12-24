@@ -1,3 +1,4 @@
+import type { ContextFile } from "./api";
 import type { Line } from "./lines";
 
 export type Message = {
@@ -12,8 +13,10 @@ export type Message = {
   error?: string;
 };
 
-/** The text of each line as the chat last saw it. */
-export type Sent = Map<string, string>;
+/** What the chat has seen: the text of each line, and the version of each file. */
+export type Sent = { lines: Map<string, string>; files: Map<string, number> };
+
+export const nothingSent: Sent = { lines: new Map(), files: new Map() };
 
 const textOf = (line: Line) => `${line.stable} ${line.tentative}`.trim();
 
@@ -41,11 +44,12 @@ function transcript(lines: Line[]) {
 export function buildMessage(
   question: string,
   lines: Line[],
+  files: ContextFile[],
   earlier: Message[],
   sent: Sent,
   fresh: boolean,
 ): { text: string; sent: Sent } {
-  const changed = fresh ? lines : lines.filter((line) => sent.get(line.key) !== textOf(line));
+  const changed = fresh ? lines : lines.filter((line) => sent.lines.get(line.key) !== textOf(line));
   const parts: string[] = [];
   const history = fresh ? earlier.filter((m) => m.answer) : [];
   if (history.length) {
@@ -58,9 +62,20 @@ export function buildMessage(
   } else if (fresh) {
     parts.push("<transcript>\n(nothing yet)\n</transcript>");
   }
+  const newFiles = fresh ? files : files.filter((f) => sent.files.get(f.name) !== f.version);
+  if (newFiles.length) {
+    const tag = fresh ? "files" : "files_update";
+    parts.push(`<${tag}>\n${newFiles.map((f) => f.name).join("\n")}\n</${tag}>`);
+  }
   parts.push(`<now>${dateAndTime(new Date())}</now>`, question);
   return {
     text: parts.join("\n\n"),
-    sent: new Map([...(fresh ? [] : sent), ...changed.map((l) => [l.key, textOf(l)] as const)]),
+    sent: {
+      lines: new Map([
+        ...(fresh ? [] : sent.lines),
+        ...changed.map((l) => [l.key, textOf(l)] as const),
+      ]),
+      files: new Map(files.map((f) => [f.name, f.version])),
+    },
   };
 }

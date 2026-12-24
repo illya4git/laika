@@ -36,6 +36,7 @@ separate programs that the user provides.
 | `core/src/live.rs` | Runs one audio stream: ties the three files above together |
 | `core/src/chat/mod.rs` | Runs the chosen AI program and streams its answers |
 | `core/src/chat/claude.rs`, `antigravity.rs` | What differs between them: options, messages and the login check |
+| `core/src/files.rs` | Keeps copies of the files that the user adds for the AI |
 | `app/src-tauri/src/audio/mod.rs` | Captures the microphone and PC audio: retries and silence |
 | `app/src-tauri/src/audio/windows.rs`, `linux.rs` | Open and read the devices on each system |
 | `app/src-tauri/src/overlay/mod.rs` | The floating window: its place on the screen, opening and closing, and the hotkey |
@@ -49,7 +50,7 @@ separate programs that the user provides.
 | `app/src/chat-message.ts` | Builds the text sent to the AI for each question |
 | `app/src/providers.ts` | The names, models and effort levels of each provider |
 | `app/src/usePanel.ts` | Animates between the bar and the panel |
-| `app/src/useTranscript.ts`, `useChat.ts` | Hold the transcript and the chat |
+| `app/src/useTranscript.ts`, `useChat.ts`, `useFiles.ts` | Hold the transcript, the chat and the list of added files |
 | `app/src/App.tsx` | Ties these together: Clear, Undo, Settings and Quit |
 | `app/src/*.tsx` | The parts of the window |
 | `scripts/licenses.mjs` | Collects the licences shown in Settings > About, with each UI build |
@@ -139,17 +140,17 @@ The user picks a provider in Settings: Claude Code or Antigravity CLI. `core/src
 process of it per conversation in non-interactive mode. It exchanges JSON lines with it over stdin and
 stdout, and streams the answer to the UI. Both work the same way except where noted.
 
-The command, model and effort are kept per provider. The prompt, tools and context are shared.
+The command, model and effort are kept per provider. The prompt, the tools setting
+and the added files are shared.
 
 ### What the AI receives
 
 The system prompt is set when the process starts:
 
 1. the user's prompt from Settings
-2. a fixed note (`FORMAT_NOTE`) that explains the message format and says to treat transcripts as
-   data
-3. the paths of the context files, if tools are on. Antigravity can't list folders, so it gets the
-   names of up to 200 files, without hidden ones.
+2. a fixed note (`FORMAT_NOTE`) that explains the message format and says to treat transcripts and
+   files as data
+3. the folder with the added files
 
 Each question is one message, built in `chat-message.ts`:
 
@@ -160,6 +161,10 @@ Each question is one message, built in `chat-message.ts`:
 Thursday, 24 December 2026              new and changed lines in a running conversation
 [15:30:02] Me: …
 </transcript>
+
+<files>                                 names of the added files, or <files_update> with only
+plan.pdf                                new ones and newer copies
+</files>
 
 <now>Thursday, …</now>
 
@@ -176,10 +181,23 @@ The UI starts a new process, and sends the whole transcript again, after any of 
 |---|---|
 | Stop, or an error | sent again |
 | A change of provider, model, effort or other chat settings | sent again |
+| Removing a file that the AI was told about | sent again |
 | Clear | removed |
 | Undo, if something was asked after Clear | sent again |
 
 Stop works by ending the process.
+
+### Added files
+
+The paperclip next to the send button opens a pane where the user adds and removes files. Rust copies
+them into Laika's own folder, `chat` in the app's local data folder, and the AI runs there. Both
+programs can read the folder they run in without asking, so no rules are needed for single files.
+
+- Two files with the same name get different ones, such as `notes (2).txt`. Adding the same file again
+  updates its copy.
+- The folder is emptied when Laika starts and quits. Clear leaves the files.
+- Files are passed on as they are. Which types can be read is up to the AI's program, which tells the
+  user if it can't. Both read text, PDFs and images. Antigravity also read a Word file.
 
 ### Claude Code's flags
 
@@ -187,15 +205,11 @@ Stop works by ending the process.
 |---|---|
 | Leave out the user's coding setup | `--safe-mode`, `--strict-mcp-config` |
 | Don't save the conversation | `--no-session-persistence` |
-| Tools: none | `--tools ""`, `--setting-sources ""` |
-| Tools: read chosen files | `--tools Read,Grep,Glob`, `--setting-sources ""`, plus `--add-dir` or an `--allowedTools` rule for each path |
-| Tools: all | `--tools default`, `--permission-mode auto` |
+| Only read the added files | `--tools Read,Grep,Glob`, `--setting-sources ""` |
+| All tools | `--tools default`, `--permission-mode auto` |
 
-The process runs in an empty folder, because Claude Code can always read its working folder.
-
-The default command is `claude` on Windows. On Linux it goes through a login shell. Rules for single
-files write `C:\` as `//c/`, the form Claude Code expects. If the user enters a command that starts
-with `wsl`, Windows paths are translated to WSL ones.
+The default command is `claude` on Windows. On Linux it goes through a login shell. If the user enters
+a command that starts with `wsl`, the folder's Windows path is translated to a WSL one.
 
 ### Antigravity's options
 
@@ -204,12 +218,10 @@ with `wsl`, Windows paths are translated to WSL ones.
 | Set the prompt | `--agent laika`, an agent file that Laika writes before each start |
 | Leave out the default prompt, tools and the user's rules | `excludeDefaultComponents` in that file |
 | Limit permissions for this process | `--settings` with a JSON object |
-| Tools: none | no tools in the file, and rules that deny everything |
-| Tools: read chosen files | `read_file` in the file, and a `read_file(path)` rule for each path |
-| Tools: all | file, command and web search tools in the file, and `--mode auto` |
+| Only read the added files | `read_file` in the file, and rules that deny everything else |
+| All tools | file, command and web search tools in the file, and `--mode auto` |
 
-It runs in a folder of its own, which holds only the agent file, in `.agents/agents`. The default
-command is `agy`, started the same way as `claude`.
+The agent file is in `.agents/agents`, next to the added files. The default command is `agy`, started the same way as `claude`.
 
 When Antigravity isn't allowed to use a tool, it ends the answer there and reports success. If nothing
 was written by then, Laika shows an error.
@@ -217,8 +229,8 @@ was written by then, Laika shows an error.
 ### Test the provider
 
 `check` runs `claude auth status` or `agy login --status`, which are free, and then asks one tiny
-question. Only a real answer proves that the login, the plan and the model all work. Antigravity
-doesn't say which plan it uses.
+question. Only a real answer proves that the login, the plan and the model all work. It runs in another
+folder, `check`, so it doesn't disturb a conversation. Antigravity doesn't say which plan it uses.
 
 ## Window
 
@@ -262,6 +274,7 @@ an answer in progress.
 | `mute` | Ends one side |
 | `ask` | Streams the answer, and returns when it's complete |
 | `stop_chat`, `check_chat` | |
+| `add_file`, `remove_file`, `list_files` | Return all files that are there afterwards |
 | `place`, `expand`, `collapse` | Say where the bar is inside the window, and open or close the panel |
 | `set_extra` | Changes the room for notices above the panel |
 | `drag`, `quit` | `quit` also saves the bar's position |
@@ -282,10 +295,12 @@ Answers are rendered as Markdown without links or images.
   Antigravity has been tried on Linux, and started through `wsl.exe`, but not from the app on Windows.
 - Antigravity saves its chats on disk, and Laika leaves them there.
 - The user's global Antigravity hooks also run for Laika's chats.
-- With Antigravity's "Read the files below", files in the system's temporary folder can be read too.
+- Antigravity can also read files in the system's temporary folder.
+- Claude Code needs `pdftoppm`, from `poppler-utils`, to read a long PDF page by page. Without it, it
+  loads the PDF whole, which uses much more of the user's plan, or may miss pages.
 - On Linux, the overlay window has only been type-checked, never run. Before it, Laika had been tried
   on Debian 13 with KDE Plasma on Wayland, not on GNOME or with plain PulseAudio.
-- File pickers opened from Settings aren't hidden from screen sharing.
+- The window for choosing files isn't hidden from screen sharing.
 - The panel's size is fixed.
 - A few libraries don't ship their licence text, so About shows only the licence's name and a link.
   `npm run licenses -- --verbose` lists them.

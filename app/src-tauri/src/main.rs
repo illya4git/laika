@@ -9,12 +9,13 @@ use std::{fs, path::PathBuf, sync::Mutex, time::Duration};
 
 use laika_core::{
     chat::{self, Account, Chat, ChatConfig, ChatEvent, Provider},
+    files::{File, Files},
     live::{self, Event, LiveConfig},
     stt::SttClient,
     Speaker,
 };
 use settings::{ChatSettings, Settings};
-use tauri::{async_runtime, ipc::Channel, AppHandle, Manager, State};
+use tauri::{async_runtime, ipc::Channel, AppHandle, Manager, RunEvent, State};
 use tokio::sync::{mpsc::unbounded_channel, Mutex as AsyncMutex, Notify};
 
 /// What's being captured now. Dropping a capture ends its stream.
@@ -97,28 +98,53 @@ fn mute(captures: State<Captures>, speaker: Speaker) {
     captures.of(speaker).lock().unwrap().take();
 }
 
-fn chat_config(app: &AppHandle, settings: ChatSettings) -> Result<ChatConfig, String> {
-    let folder = app.path().app_local_data_dir().map_err(|e| e.to_string())?;
-    let (folder, program) = match settings.provider {
-        Provider::Claude => (folder.join("chat"), settings.claude),
-        Provider::Antigravity => (folder.join("antigravity"), settings.antigravity),
+fn chat_config(settings: ChatSettings, folder: PathBuf) -> ChatConfig {
+    let program = match settings.provider {
+        Provider::Claude => settings.claude,
+        Provider::Antigravity => settings.antigravity,
     };
-    fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
-    Ok(ChatConfig {
+    ChatConfig {
         provider: settings.provider,
         command: program.command,
         model: program.model,
         effort: program.effort,
         prompt: settings.prompt,
-        tools: settings.tools,
-        context: settings.context,
+        all_tools: settings.all_tools,
         folder,
-    })
+    }
+}
+
+/// Copies one file for the AI, and returns all of them.
+#[tauri::command(async)]
+fn add_file(files: State<Mutex<Files>>, path: PathBuf) -> Result<Vec<File>, String> {
+    let mut files = files.lock().unwrap();
+    files
+        .add(&path)
+        .map_err(|e| format!("can't add {}: {e}", path.display()))?;
+    Ok(files.list().to_vec())
+}
+
+/// Removes the copy of one file, and returns the others.
+#[tauri::command(async)]
+fn remove_file(files: State<Mutex<Files>>, name: String) -> Result<Vec<File>, String> {
+    let mut files = files.lock().unwrap();
+    files
+        .remove(&name)
+        .map_err(|e| format!("can't remove {name}: {e}"))?;
+    Ok(files.list().to_vec())
+}
+
+#[tauri::command(async)]
+fn list_files(files: State<Mutex<Files>>) -> Vec<File> {
+    files.lock().unwrap().list().to_vec()
 }
 
 #[tauri::command]
 async fn check_chat(app: AppHandle, settings: ChatSettings) -> Result<Account, String> {
-    let config = chat_config(&app, settings)?;
+    let folder = app.path().app_local_data_dir().map_err(|e| e.to_string())?;
+    let folder = folder.join("check");
+    fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
+    let config = chat_config(settings, folder);
     chat::check(&config).await.map_err(|e| e.to_string())
 }
 
@@ -128,7 +154,7 @@ async fn check_chat(app: AppHandle, settings: ChatSettings) -> Result<Account, S
 /// one is gone, so the next message has to be fresh.
 #[tauri::command]
 async fn ask(
-    app: AppHandle,
+    files: State<'_, Mutex<Files>>,
     state: State<'_, ChatState>,
     settings: ChatSettings,
     message: String,
@@ -138,7 +164,8 @@ async fn ask(
     let mut slot = state.chat.lock().await;
     if fresh {
         *slot = None;
-        let config = chat_config(&app, settings)?;
+        let folder = files.lock().unwrap().folder().to_owned();
+        let config = chat_config(settings, folder);
         *slot = Some(Chat::start(&config).map_err(|e| e.to_string())?);
     }
     let chat = slot.as_mut().ok_or("this chat has ended")?;
@@ -177,6 +204,9 @@ fn main() {
             check_chat,
             ask,
             stop_chat,
+            add_file,
+            remove_file,
+            list_files,
             overlay::place,
             overlay::expand,
             overlay::set_extra,
@@ -186,8 +216,18 @@ fn main() {
             overlay::set_hotkey,
             overlay::set_hidden_from_capture
         ])
-        .setup(|app| Ok(overlay::show(app)?))
+        .setup(|app| {
+            let folder = app.path().app_local_data_dir()?.join("chat");
+            app.manage(Mutex::new(Files::new(folder)?));
+            Ok(overlay::show(app)?)
+        })
         .on_window_event(overlay::on_window_event)
-        .run(tauri::generate_context!())
-        .expect("failed to start Laika");
+        .build(tauri::generate_context!())
+        .expect("failed to start Laika")
+        .run(|app, event| {
+            if let RunEvent::Exit = event {
+                // What can't be removed now goes at the next start.
+                let _ = app.state::<Mutex<Files>>().lock().unwrap().clear();
+            }
+        });
 }

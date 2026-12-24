@@ -20,8 +20,6 @@ export type Settings = {
   chat: ChatSettings;
 };
 
-export type Tools = "none" | "readFiles" | "all";
-
 export type Provider = "claude" | "antigravity";
 
 /** What each provider has its own of. */
@@ -35,8 +33,8 @@ export type ProgramSettings = {
 export type ChatSettings = Record<Provider, ProgramSettings> & {
   provider: Provider;
   prompt: string;
-  tools: Tools;
-  context: string[];
+  /** Lets the AI run commands and change files. */
+  allTools: boolean;
 };
 
 export type ChatEvent = { type: "text"; text: string } | { type: "tool"; name: string };
@@ -84,6 +82,14 @@ export function ask(
   events.onmessage = onEvent;
   return invoke<void>("ask", { settings, message, fresh, events });
 }
+
+/** A copy that the AI can read. `version` changes when the file is added again. */
+export type ContextFile = { name: string; version: number };
+
+export const listFiles = () => invoke<ContextFile[]>("list_files");
+/** These two return all files that are there afterwards. */
+export const addFile = (path: string) => invoke<ContextFile[]>("add_file", { path });
+export const removeFile = (name: string) => invoke<ContextFile[]>("remove_file", { name });
 
 export type Account = { email: string | null; plan: string | null; expiresAt: string | null };
 

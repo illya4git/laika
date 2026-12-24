@@ -1,12 +1,9 @@
 //! User settings, kept as plain JSON in the app's config folder.
 
-use std::{
-    fs, io,
-    path::{Path, PathBuf},
-};
+use std::{fs, io, path::Path};
 
 use laika_core::{
-    chat::{Provider, Tools},
+    chat::Provider,
     live::Mode,
     stt::{Language, SttConfig},
 };
@@ -40,11 +37,11 @@ pub struct ChatSettings {
     pub claude: ProgramSettings,
     pub antigravity: ProgramSettings,
     pub prompt: String,
-    pub tools: Tools,
-    pub context: Vec<PathBuf>,
-    /// From older files, which only knew Claude. Never saved.
+    /// Lets the AI run commands and change files.
+    pub all_tools: bool,
+    /// From older files. Never saved.
     #[serde(flatten, skip_serializing)]
-    old_claude: OldClaude,
+    old: OldChat,
 }
 
 /// What each provider has its own of.
@@ -59,10 +56,13 @@ pub struct ProgramSettings {
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
-struct OldClaude {
+struct OldChat {
+    /// These were for Claude, the only provider.
     command: Option<String>,
     model: Option<String>,
     effort: Option<String>,
+    /// `none`, `readFiles` or `all`.
+    tools: Option<String>,
 }
 
 /// Linux needs a login shell to find the program when Laika starts from the app menu.
@@ -92,9 +92,8 @@ impl Default for ChatSettings {
                      briefly, in the language of the question. If the transcript doesn't \
                      contain the answer, say so."
                 .into(),
-            tools: Tools::None,
-            context: Vec::new(),
-            old_claude: OldClaude::default(),
+            all_tools: false,
+            old: OldChat::default(),
         }
     }
 }
@@ -131,7 +130,10 @@ impl Settings {
         if std::mem::take(&mut settings.detects_language) {
             settings.language = Language::Auto;
         }
-        let old = std::mem::take(&mut settings.chat.old_claude);
+        let old = std::mem::take(&mut settings.chat.old);
+        if let Some(tools) = old.tools {
+            settings.chat.all_tools = tools == "all";
+        }
         let claude = &mut settings.chat.claude;
         for (old, new) in [
             (old.command, &mut claude.command),
@@ -182,15 +184,18 @@ mod tests {
     }
 
     #[test]
-    fn older_chat_settings_belong_to_claude() {
+    fn older_chat_settings_carry_over() {
         let old =
-            br#"{"chat":{"command":"wsl claude","model":"opus","effort":"low","prompt":"Hi"}}"#;
+            br#"{"chat":{"command":"wsl claude","model":"opus","effort":"low","prompt":"Hi","tools":"all","context":["/a"]}}"#;
         let settings = Settings::parse(old).unwrap();
         assert_eq!(settings.chat.provider, Provider::Claude);
         assert_eq!(settings.chat.claude.command, "wsl claude");
         assert_eq!(settings.chat.claude.model, "opus");
         assert_eq!(settings.chat.claude.effort, "low");
         assert_eq!(settings.chat.prompt, "Hi");
+        assert!(settings.chat.all_tools);
+        let limited = br#"{"chat":{"tools":"readFiles"}}"#;
+        assert!(!Settings::parse(limited).unwrap().chat.all_tools);
         assert_eq!(
             settings.chat.antigravity,
             ChatSettings::default().antigravity
@@ -219,7 +224,7 @@ mod tests {
         }
         assert_eq!(json["language"], "auto");
         assert_eq!(json["mode"], "wordByWord");
-        assert_eq!(json["chat"]["tools"], "none");
+        assert_eq!(json["chat"]["allTools"], false);
         assert_eq!(json["chat"]["provider"], "claude");
         for provider in ["claude", "antigravity"] {
             for key in ["command", "model", "effort"] {

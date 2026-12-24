@@ -106,7 +106,7 @@ WAV files must be mono, 16-bit and 16 kHz.
 |---|---|
 | `cargo run --example transcribe -- URL MODEL FILE [auto\|uk\|ru\|en]` | Sends one file |
 | `cargo run --example live -- URL MODEL LANGUAGE words\|phrases ME.wav [OTHERS.wav]` | Plays files at real speed through the live engine and reports delays |
-| `cargo run --example ask -- claude\|antigravity COMMAND MODEL none\|read\|all [CONTEXT]… -- QUESTION…` | Asks the AI chat, using a little of your plan. Needs no speech-to-text server. |
+| `cargo run --example ask -- claude\|antigravity COMMAND MODEL read\|all [FILE]… -- QUESTION…` | Asks the AI chat, using a little of your plan. Needs no speech-to-text server. |
 | `listen SECONDS URL MODEL LANGUAGE` | Transcribes the real microphone and PC audio in a console |
 
 On Linux, run the last one with `cargo run -p laika --example listen -- …`. For Windows, build it with

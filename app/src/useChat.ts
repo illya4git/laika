@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from "react";
 import * as api from "./api";
-import type { ChatSettings } from "./api";
-import { buildMessage, type Message, type Sent } from "./chat-message";
+import type { ChatSettings, ContextFile } from "./api";
+import { buildMessage, nothingSent, type Message, type Sent } from "./chat-message";
 import type { Line } from "./lines";
 
 /** Holds the conversation with the AI. */
@@ -16,19 +16,23 @@ export function useChat() {
     question: string,
     settings: ChatSettings,
     lines: Line[],
+    files: ContextFile[],
     earlier: Message[],
     epoch: number,
     shownFrom: number,
   ) {
-    // Changed settings or a cleared transcript need a new process, because the
+    // Changed settings, a cleared transcript or a removed file need a new process, because the
     // old one can't change or forget. It then gets everything still relevant.
     const key = JSON.stringify([settings, shownFrom]);
-    const fresh = live.current?.key !== key;
+    const sentFiles = [...(live.current?.sent.files.keys() ?? [])];
+    const removed = sentFiles.some((name) => !files.some((f) => f.name === name));
+    const fresh = live.current?.key !== key || removed;
     const { text, sent } = buildMessage(
       question,
       lines,
+      files,
       earlier,
-      live.current?.sent ?? new Map(),
+      live.current?.sent ?? nothingSent,
       fresh,
     );
     const id = ++ids.current;

@@ -3,6 +3,7 @@
 
 mod agreement;
 pub mod chat;
+pub mod files;
 pub mod live;
 mod phrases;
 pub mod stt;

@@ -54,7 +54,8 @@ Laika isn't in the taskbar or tray. To quit, use the power button in the panel.
   `%APPDATA%\app.laika.desktop` on Windows and `~/.config/app.laika.desktop` on Linux.
 - **Screen sharing:** on Windows, Laika is hidden from screenshots and shared screens, unless you turn
   that off. **On Linux, others can see it.**
-- **Tools** are off by default, so the AI can't read files or run commands unless you allow it.
+- **Files** that you add with the paperclip are copied for the AI. The copies are deleted when Laika
+  quits. The AI can't read other files or run commands, unless you allow all tools in Settings.
 
 ## Documentation
 

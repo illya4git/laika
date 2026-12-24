@@ -20,7 +20,8 @@ on one PC (RTX 3080, i5-13400), and are only a rough guide.
 - Chat: [15 Claude Code](#15-the-chat-runs-the-users-claude-code) · [16 Logins](#16-laika-never-touches-the-logins) ·
   [17 Processes](#17-one-process-per-conversation) · [18 Prompt](#18-the-users-prompt-is-the-system-prompt) ·
   [19 Tools](#19-tools-are-off-by-default-and-limited-by-flags) · [20 Links and images](#20-answers-show-no-links-or-images) ·
-  [29 Antigravity](#29-antigravity-works-like-claude-code)
+  [29 Antigravity](#29-antigravity-works-like-claude-code) ·
+  [30 Files](#30-the-ai-gets-copies-of-files-in-one-folder)
 - Window: [23 Overlay](#23-one-overlay-window-with-two-states) ·
   [24 Hidden](#24-hidden-from-screen-capture-the-taskbar-and-the-tray) ·
   [25 No Start or Stop](#25-unmuting-is-starting) · [26 One Clear](#26-one-clear-for-transcript-and-chat) ·
@@ -248,7 +249,9 @@ Laika always adds its fixed note, so that any prompt works with the transcript f
 
 Anything said on a call ends up in the prompt, so someone could try to give Claude orders. A prompt
 asking Claude not to use tools isn't a guarantee, so the limits are enforced by the program's options.
-Reading is limited to the files and folders that the user picked. "All tools" shows a warning.
+The AI can always read the files that the user added in the chat, and nothing else. "Allow all tools"
+shows a warning. This replaced three levels, because a separate one for reading had no use once files
+are added on purpose.
 
 ### 20. Answers show no links or images
 
@@ -272,6 +275,20 @@ for follow-ups.
 - **The model lists are fixed**, as for Claude. `agy models` could fill them, but it lists each model
   once per effort level.
 - **Settings says what Google may do with chats**, because that's less obvious than with a paid API.
+
+### 30. The AI gets copies of files in one folder
+
+Files belong to a meeting, so they're added next to the question and not in Settings, where they were
+before. Laika copies them into a folder of its own, and the AI runs in it.
+
+- **It's simpler.** Both programs can read the folder they run in, so there are no rules for single
+  files, whose form differs between programs and systems.
+- **The originals are safe.** Without all tools, the AI can't even read them. The price is that later
+  edits are only seen after adding the file again.
+- **Files only, no folders**, so it's always clear what the AI has.
+- **Gone when Laika quits**, like the transcript. Clear keeps them, because the next meeting may need
+  the same ones. **Revisit** if people keep adding the same files.
+- **Removing a file starts a new process**, because a running one can't forget what it read.
 
 ## Window
 
@@ -369,5 +386,9 @@ Tools that change or send data would need the user's confirmation, for the reaso
 
 ## Decided against
 
+- **Converting files before the AI gets them.** How a file is read is up to the AI's program, not Laika,
+  at least for now. We tried making text copies of PDFs and Office files. For a question about a PDF of
+  40 pages, it cut Claude Code from about 89,000 tokens to 6,600, but installing `pdftoppm` is the
+  program's own answer to that.
 - **Saved server profiles.** One server at a time is enough.
 - **Fable in the model list.** It needed extra usage credits on the plan we tested.

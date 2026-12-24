@@ -1,10 +1,13 @@
 //! Asks the AI chat questions, one after another in the same conversation.
 //!
-//! `cargo run --example ask -- claude|antigravity COMMAND MODEL none|read|all [CONTEXT]… -- QUESTION…`
+//! `cargo run --example ask -- claude|antigravity COMMAND MODEL read|all [FILE]… -- QUESTION…`
 
 use std::{io::Write, time::Instant};
 
-use laika_core::chat::{check, Chat, ChatConfig, ChatEvent, Provider, Tools};
+use laika_core::{
+    chat::{check, Chat, ChatConfig, ChatEvent, Provider},
+    files::Files,
+};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -19,40 +22,50 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         other => return Err(format!("unknown provider {other}").into()),
     };
     let folder = std::env::temp_dir().join(format!("laika-ask-{}", args[0]));
-    std::fs::create_dir_all(&folder)?;
+    let mut files = Files::new(folder.join("chat"))?;
+    for file in &args[4..split] {
+        files.add(file.as_ref())?;
+    }
+    let mut list = String::from("<files>");
+    for file in files.list() {
+        list += &format!("\n{}", file.name);
+    }
+    list += "\n</files>\n\n";
     let config = ChatConfig {
         provider,
         command: args[1].clone(),
         model: args[2].clone(),
         effort: String::new(),
         prompt: "You are Laika, a meeting assistant. Answer briefly.".into(),
-        tools: match args[3].as_str() {
-            "none" => Tools::None,
-            "read" => Tools::ReadFiles,
-            "all" => Tools::All,
-            other => return Err(format!("unknown tools {other}").into()),
-        },
-        context: args[4..split].iter().map(Into::into).collect(),
-        folder,
+        all_tools: args[3] == "all",
+        folder: files.folder().into(),
     };
+    let test = ChatConfig {
+        folder: folder.join("check"),
+        ..config.clone()
+    };
+    std::fs::create_dir_all(&test.folder)?;
 
     let mut chat = Chat::start(&config)?;
     // At the same time, as the test in Settings can be.
-    let (account, answers) = tokio::join!(check(&config), async {
+    let (account, answers) = tokio::join!(check(&test), async {
         for question in &args[split + 1..] {
             println!("\n> {question}");
             let start = Instant::now();
             let mut first = None;
-            chat.ask(question, |event| {
-                match event {
-                    ChatEvent::Text { text } => {
-                        first.get_or_insert(start.elapsed());
-                        print!("{text}");
+            chat.ask(
+                &format!("{}{question}", std::mem::take(&mut list)),
+                |event| {
+                    match event {
+                        ChatEvent::Text { text } => {
+                            first.get_or_insert(start.elapsed());
+                            print!("{text}");
+                        }
+                        ChatEvent::Tool { name } => println!("[{name}]"),
                     }
-                    ChatEvent::Tool { name } => println!("[{name}]"),
-                }
-                let _ = std::io::stdout().flush();
-            })
+                    let _ = std::io::stdout().flush();
+                },
+            )
             .await?;
             println!("\n(first words after {first:.1?})");
         }

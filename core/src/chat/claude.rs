@@ -2,11 +2,9 @@
 
 use serde_json::{json, Value};
 
-use super::{shown_path, system_prompt, Account, ChatConfig, Tools, Update};
+use super::{system_prompt, Account, ChatConfig, Update};
 
 pub(super) fn arguments(config: &ChatConfig, wsl: bool) -> Vec<String> {
-    let context: Vec<String> = config.context.iter().map(|p| shown_path(p, wsl)).collect();
-    let prompt = system_prompt(config, &context);
     let mut args: Vec<String> = [
         "-p",
         "--input-format",
@@ -22,7 +20,7 @@ pub(super) fn arguments(config: &ChatConfig, wsl: bool) -> Vec<String> {
         "--model",
         &config.model,
         "--system-prompt",
-        &prompt,
+        &system_prompt(config, wsl),
     ]
     .map(str::to_owned)
     .into();
@@ -30,35 +28,14 @@ pub(super) fn arguments(config: &ChatConfig, wsl: bool) -> Vec<String> {
     if !config.effort.is_empty() {
         add(&["--effort", &config.effort]);
     }
-    match config.tools {
-        // Without setting sources, no saved permission rule can allow more files.
-        Tools::None => add(&["--tools", "", "--setting-sources", ""]),
-        Tools::ReadFiles => add(&["--tools", "Read,Grep,Glob", "--setting-sources", ""]),
-        Tools::All => add(&["--tools", "default", "--permission-mode", "auto"]),
-    }
-    if config.tools != Tools::None {
-        for (path, shown) in config.context.iter().zip(&context) {
-            if path.is_dir() {
-                add(&["--add-dir", shown]);
-            } else {
-                add(&["--allowedTools", &read_rule(shown)]);
-            }
-        }
+    if config.all_tools {
+        add(&["--tools", "default", "--permission-mode", "auto"]);
+    } else {
+        // Without other rules, these can only read the folder that Claude runs
+        // in. Without setting sources, no saved rule can allow more.
+        add(&["--tools", "Read,Grep,Glob", "--setting-sources", ""]);
     }
     args
-}
-
-/// Allows reading one file. Rules need a leading `//` for absolute paths, and
-/// write `C:\` as `/c/`.
-fn read_rule(path: &str) -> String {
-    let path = path.replace('\\', "/");
-    let path = match path.split_once(":/") {
-        Some((drive, rest)) if drive.len() == 1 => {
-            format!("{}/{rest}", drive.to_ascii_lowercase())
-        }
-        _ => path,
-    };
-    format!("Read(//{})", path.trim_start_matches('/'))
 }
 
 pub(super) fn message(text: &str) -> Value {
@@ -116,15 +93,6 @@ mod tests {
     }
 
     #[test]
-    fn read_rules_use_the_form_claude_code_expects() {
-        assert_eq!(
-            read_rule(r"C:\Users\Me\a b.txt"),
-            "Read(//c/Users/Me/a b.txt)"
-        );
-        assert_eq!(read_rule("/home/me/a.txt"), "Read(//home/me/a.txt)");
-    }
-
-    #[test]
     fn sends_effort_only_when_chosen() {
         let mut c = config("claude");
         assert!(values(&arguments(&c, false), "--effort").is_empty());
@@ -133,23 +101,17 @@ mod tests {
     }
 
     #[test]
-    fn context_files_need_a_tool_setting_that_can_read() {
+    fn can_only_read_its_folder_unless_all_tools_are_on() {
         let mut c = config("claude");
-        c.context = vec!["/tmp".into(), "/no/such/notes.txt".into()];
-        let args = arguments(&c, false);
-        assert_eq!(values(&args, "--tools"), [""]);
-        assert!(values(&args, "--add-dir").is_empty());
-        assert!(!values(&args, "--system-prompt")[0].contains("notes.txt"));
-
-        c.tools = Tools::ReadFiles;
-        let args = arguments(&c, false);
+        c.folder = r"C:\Me\chat".into();
+        let args = arguments(&c, true);
         assert_eq!(values(&args, "--tools"), ["Read,Grep,Glob"]);
-        assert_eq!(values(&args, "--add-dir"), ["/tmp"]);
-        assert_eq!(
-            values(&args, "--allowedTools"),
-            ["Read(//no/such/notes.txt)"]
-        );
+        assert_eq!(values(&args, "--setting-sources"), [""]);
+        assert!(!args.contains(&"--permission-mode".into()));
         let prompt = values(&args, "--system-prompt")[0];
-        assert!(prompt.starts_with("Be brief.") && prompt.contains("- /no/such/notes.txt"));
+        assert!(prompt.starts_with("Be brief.") && prompt.ends_with(" /mnt/c/Me/chat"));
+
+        c.all_tools = true;
+        assert_eq!(values(&arguments(&c, true), "--tools"), ["default"]);
     }
 }
