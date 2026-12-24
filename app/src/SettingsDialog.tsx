@@ -146,8 +146,8 @@ export function SettingsDialog({ settings, onSave, onClose }: Props) {
             onChange={(e) => setChat({ command: e.target.value })}
           />
           <small>
-            Uses the account you're signed in to in Claude Code. If it's installed on Windows, enter
-            claude.
+            Uses the account you're signed in to in Claude Code. If it isn't found, enter its full
+            path, in quotes if it contains spaces.
           </small>
         </label>
         {/* A new command or model needs a new test. */}

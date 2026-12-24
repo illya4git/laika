@@ -290,16 +290,24 @@ fn arguments(config: &ChatConfig, wsl: bool) -> Vec<String> {
             if path.is_dir() {
                 add(&["--add-dir", shown]);
             } else {
-                // Rules need a leading `//` for absolute paths.
-                let rule = shown.replace('\\', "/");
-                add(&[
-                    "--allowedTools",
-                    &format!("Read(//{})", rule.trim_start_matches('/')),
-                ]);
+                add(&["--allowedTools", &read_rule(shown)]);
             }
         }
     }
     args
+}
+
+/// Allows reading one file. Rules need a leading `//` for absolute paths, and
+/// write `C:\` as `/c/`.
+fn read_rule(path: &str) -> String {
+    let path = path.replace('\\', "/");
+    let path = match path.split_once(":/") {
+        Some((drive, rest)) if drive.len() == 1 => {
+            format!("{}/{rest}", drive.to_ascii_lowercase())
+        }
+        _ => path,
+    };
+    format!("Read(//{})", path.trim_start_matches('/'))
 }
 
 /// Splits on spaces outside quotes. Backslashes stay, as Windows paths need them.
@@ -372,21 +380,24 @@ mod tests {
     #[test]
     fn splits_commands_like_the_default_one() {
         assert_eq!(
-            split_command(r#"wsl.exe -e bash -lc 'exec claude "$@"' claude"#),
-            [
-                "wsl.exe",
-                "-e",
-                "bash",
-                "-lc",
-                r#"exec claude "$@""#,
-                "claude"
-            ]
+            split_command(r#"bash -lc 'exec claude "$@"' claude"#),
+            ["bash", "-lc", r#"exec claude "$@""#, "claude"]
         );
+        assert_eq!(split_command("claude"), ["claude"]);
         assert_eq!(
             split_command(r#""C:\My Tools\claude.exe" ''"#),
             [r"C:\My Tools\claude.exe", ""]
         );
         assert!(split_command("  ").is_empty());
+    }
+
+    #[test]
+    fn read_rules_use_the_form_claude_code_expects() {
+        assert_eq!(
+            read_rule(r"C:\Users\Me\a b.txt"),
+            "Read(//c/Users/Me/a b.txt)"
+        );
+        assert_eq!(read_rule("/home/me/a.txt"), "Read(//home/me/a.txt)");
     }
 
     #[test]

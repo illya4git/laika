@@ -172,8 +172,12 @@ WSL2, the first words of an answer usually arrive in 1–3 seconds.
 
 Calling a model API directly would be simpler, and is [planned](#planned) for later.
 
-The command is editable. By default it goes through WSL2 and a login shell, because Claude Code is
-installed outside the default path there.
+The command is editable. On Windows it defaults to the native `claude`, which is the simplest setup
+for users. This replaced a default that went through WSL2. A command that starts with `wsl` still
+works, so older settings keep working.
+
+On Linux it goes through a login shell, because Claude Code is often installed outside the path that
+apps started from the menu get.
 
 ### 16. Laika never touches the Claude login
 

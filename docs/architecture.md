@@ -174,8 +174,11 @@ Stop works by ending the process.
 | Tools: read chosen files | `--tools Read,Grep,Glob`, `--setting-sources ""`, plus `--add-dir` or an `--allowedTools` rule for each path |
 | Tools: all | `--tools default`, `--permission-mode auto` |
 
-The process runs in an empty folder, because Claude Code can always read its working folder. When
-the command starts with `wsl`, Windows paths are translated to WSL ones.
+The process runs in an empty folder, because Claude Code can always read its working folder.
+
+The default command is `claude` on Windows. On Linux it goes through a login shell. Rules for single
+files write `C:\` as `//c/`, the form Claude Code expects. If the user enters a command that starts
+with `wsl`, Windows paths are translated to WSL ones.
 
 ### Test Claude Code
 
@@ -203,4 +206,4 @@ Answers are rendered as Markdown without links or images.
 - There's no length limit on what goes to Claude, so long meetings use more of the user's plan.
 - A stopped answer is passed on to the next process as if it were complete.
 - Laika remembers one server at a time.
-- Only Claude Code in WSL2 has been tested, not an installation on Windows.
+- On Windows, only Claude Code in WSL2 has been tested, not the native one that's now the default.

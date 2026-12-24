@@ -21,8 +21,8 @@ There are no installers yet, so you [build Laika yourself](docs/development.md).
    such as `https://api.openai.com/v1`, or the full endpoint that Azure shows.
 2. If the model always detects the language itself, as Parakeet does, tick **Model detects the
    language itself**.
-3. For the chat, press **Test Claude Code**. Laika looks for Claude Code in WSL2; if yours is
-   installed on Windows, change the command to `claude`.
+3. For the chat, press **Test Claude Code**. If Claude Code isn't found, enter
+   its full path as the command.
 4. Press **Start**.
 
 The microphone and speaker buttons mute each side. A muted side isn't captured or sent.

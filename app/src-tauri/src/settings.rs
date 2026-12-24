@@ -39,11 +39,17 @@ pub struct ChatSettings {
     pub context: Vec<PathBuf>,
 }
 
+/// Linux needs a login shell to find Claude Code when Laika starts from the app menu.
+const CLAUDE_COMMAND: &str = if cfg!(windows) {
+    "claude"
+} else {
+    r#"bash -lc 'exec claude "$@"' claude"#
+};
+
 impl Default for ChatSettings {
     fn default() -> Self {
         Self {
-            // A login shell, because Claude Code installs outside the default path.
-            command: r#"wsl.exe -e bash -lc 'exec claude "$@"' claude"#.into(),
+            command: CLAUDE_COMMAND.into(),
             model: "sonnet".into(),
             effort: String::new(),
             prompt: "You are Laika, a meeting assistant. Answer questions about the meeting \
