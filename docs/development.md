@@ -23,7 +23,8 @@ Install the package from the repository root with
 `sudo apt install ./target/release/bundle/deb/laika_0.1.0_amd64.deb`, and remove it with
 `sudo apt remove laika`. Your settings stay. Installing the same version again needs `--reinstall`.
 
-- A package only works on systems at least as new as the one it was built on.
+- A package only works on systems at least as new as the one it was built on. Built on Debian 13, it
+  needs glibc 2.39 or later, so it doesn't run on Debian 12.
 - `tauri.linux.conf.json` changes the product name to `laika`, so that the menu entry becomes
   `laika.desktop`. Wayland desktops use that name to find the window's icon. The name people see comes
   from `laika.desktop`.

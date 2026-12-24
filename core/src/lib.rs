@@ -1,5 +1,5 @@
 //! Laika's transcription and chat logic, usable without an app window. Nothing here may
-//! depend on Tauri or Windows, so it can be tested directly in WSL2.
+//! depend on Tauri or on one system, so it can be tested without either.
 
 mod agreement;
 pub mod chat;

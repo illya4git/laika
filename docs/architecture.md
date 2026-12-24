@@ -38,6 +38,8 @@ user provides.
 | `app/src-tauri/src/audio/windows.rs`, `linux.rs` | Open and read the devices on each system |
 | `app/src-tauri/src/settings.rs` | Loads and saves settings, and holds their defaults |
 | `app/src-tauri/src/main.rs` | The commands that the UI can call |
+| `app/src-tauri/tauri.conf.json` | The window and packaging. `tauri.linux.conf.json` overrides it on Linux. |
+| `app/src-tauri/laika.desktop` | Template for the Linux menu entry |
 | `app/src/api.ts` | The UI's typed side of those commands |
 | `app/src/lines.ts` | Keeps transcript lines in spoken order |
 | `app/src/chat-message.ts` | Builds the text sent to Claude for each question |
@@ -45,8 +47,8 @@ user provides.
 
 Two boundaries matter:
 
-- **`core` never depends on Tauri or Windows.** That keeps it testable in WSL2 and usable from the
-  command-line examples.
+- **`core` never depends on Tauri or on one system.** That keeps it testable without a window and
+  usable from the command-line examples.
 - **Transcripts live in the UI.** Rust streams phrase events and keeps no history.
 
 ## Live transcription
@@ -207,3 +209,5 @@ Answers are rendered as Markdown without links or images.
 - A stopped answer is passed on to the next process as if it were complete.
 - Laika remembers one server at a time.
 - On Windows, only Claude Code in WSL2 has been tested, not the native one that's now the default.
+- Linux has only been tried on Debian 13 with KDE Plasma on Wayland, not on GNOME or with plain
+  PulseAudio.

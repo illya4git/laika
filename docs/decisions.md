@@ -9,7 +9,8 @@ on one PC (RTX 3080, i5-13400), and are only a rough guide.
 **Contents**
 
 - Platform: [1 Windows and Linux](#1-windows-and-linux) · [2 Tauri](#2-tauri-with-rust-and-react) ·
-  [3 Building from WSL2](#3-build-for-windows-from-wsl2) · [4 Repository layout](#4-repository-layout)
+  [3 Building from WSL2](#3-build-for-windows-from-wsl2) · [4 Repository layout](#4-repository-layout) ·
+  [22 Debian package](#22-linux-gets-a-deb-package)
 - Speech: [5 Client only](#5-laika-is-only-a-client) · [6 One API](#6-one-openai-style-api-for-local-and-cloud) ·
   [7 Default model](#7-parakeet-is-the-default-model) · [8 Languages](#8-the-user-says-whether-the-model-detects-the-language) ·
   [9 Word by word](#9-word-by-word-by-transcribing-again) · [10 Speech detection](#10-local-speech-detection-in-pure-rust)
@@ -53,6 +54,16 @@ use it without a window. The compiler also enforces that boundary.
 
 All Node files stay in `app`, which follows Tauri's standard layout. The root holds only the Rust
 workspace, so both crates share one lockfile and one build folder.
+
+### 22. Linux gets a `.deb` package
+
+Debian is the first target, and `apt` installs the libraries that Laika needs. An installed menu
+entry is also how Wayland desktops find the window's icon.
+
+Flatpak and AppImage were left out for now. Flatpak's sandbox would complicate starting the user's
+Claude Code and capturing PC audio.
+
+**Revisit** when people on other distributions want Laika.
 
 ## Speech
 
@@ -145,6 +156,7 @@ option to try first.
 
 One backend covers PipeWire and plain PulseAudio, on any desktop, with Wayland or X11. Outputs have
 monitor sources, so PC audio needs no screen-sharing prompt. The server also converts the audio.
+Laika asks for 40 ms deliveries, because the server's default can add seconds of delay.
 
 PipeWire's own API would leave out plain PulseAudio systems, and its Rust crate needs `libclang` to
 build.
