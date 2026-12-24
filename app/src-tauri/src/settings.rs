@@ -16,6 +16,8 @@ pub struct Settings {
     /// Stored unencrypted for now.
     pub api_key: String,
     pub language: Language,
+    /// Set by the user when the model ignores `language`.
+    pub detects_language: bool,
     pub mode: Mode,
     pub refresh_ms: u64,
 }
@@ -27,6 +29,7 @@ impl Default for Settings {
             model: "istupakov/parakeet-tdt-0.6b-v3-onnx".into(),
             api_key: String::new(),
             language: Language::Ukrainian,
+            detects_language: false,
             mode: Mode::WordByWord,
             refresh_ms: 1000,
         }
@@ -78,6 +81,7 @@ mod tests {
             "model",
             "apiKey",
             "language",
+            "detectsLanguage",
             "mode",
             "refreshMs",
         ] {

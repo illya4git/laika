@@ -29,7 +29,8 @@ export function App() {
     setError(undefined);
     setStatus("listening");
     try {
-      await api.start(current, (event) => {
+      const language = current.detectsLanguage ? "auto" : current.language;
+      await api.start({ ...current, language }, (event) => {
         if (event.type === "error") setError(event.message);
         else setLines((old) => applyPhrase(old, id, event));
       });
@@ -45,8 +46,7 @@ export function App() {
   }
 
   const idle = status === "idle";
-  // Parakeet always detects the language itself.
-  const ignoresLanguage = settings?.model.toLowerCase().includes("parakeet");
+  const detected = settings?.detectsLanguage ?? false;
 
   return (
     <>
@@ -65,11 +65,12 @@ export function App() {
             <label>
               Language
               <select
-                value={settings.language}
-                disabled={!idle}
-                title={ignoresLanguage ? "This model detects the language itself" : undefined}
+                value={detected ? "detected" : settings.language}
+                disabled={!idle || detected}
+                title={detected ? "You can change this in Settings" : undefined}
                 onChange={(e) => update({ ...settings, language: e.target.value as Language })}
               >
+                {detected && <option value="detected">Detected by model</option>}
                 <option value="uk">Ukrainian</option>
                 <option value="ru">Russian</option>
                 <option value="en">English</option>
@@ -97,9 +98,6 @@ export function App() {
           </>
         )}
       </header>
-      {ignoresLanguage && settings?.language !== "auto" && (
-        <p className="note">Parakeet detects the language itself, so your language choice has no effect.</p>
-      )}
       {error && (
         <div className="error" role="alert">
           <span>{error}</span>

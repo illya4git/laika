@@ -9,6 +9,8 @@ export type Settings = {
   model: string;
   apiKey: string;
   language: Language;
+  /** Set by the user when the model ignores `language`. */
+  detectsLanguage: boolean;
   mode: Mode;
   refreshMs: number;
 };

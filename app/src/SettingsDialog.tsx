@@ -29,6 +29,15 @@ export function SettingsDialog({ settings, onSave, onClose }: Props) {
           Model
           <input type="text" required {...text("model")} />
         </label>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={draft.detectsLanguage}
+            onChange={(e) => setDraft({ ...draft, detectsLanguage: e.target.checked })}
+          />
+          Model detects the language itself
+          <small>Turns off the language picker. Tick this for Parakeet models.</small>
+        </label>
         <label>
           API key
           <input type="password" {...text("apiKey")} />
