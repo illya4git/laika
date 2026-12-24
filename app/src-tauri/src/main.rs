@@ -1,6 +1,9 @@
 // Hide the console window in release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[allow(dead_code)] // Used by the UI in the next step.
+mod audio;
+
 use laika_core::Speaker;
 use serde::Serialize;
 

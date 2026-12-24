@@ -28,6 +28,11 @@ impl Agreement {
         (self.stable.join(" "), tentative)
     }
 
+    /// The words that two passes agreed on.
+    pub fn settled(&self) -> String {
+        self.stable.join(" ")
+    }
+
     /// The best text so far, for when the final pass fails.
     pub fn latest(&self) -> String {
         let rest = self.previous.get(self.stable.len()..).unwrap_or_default();

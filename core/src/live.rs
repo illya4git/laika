@@ -160,10 +160,15 @@ async fn run_with<F, R>(
                 let Job { phrase, start, end, last, .. } = job.take().expect("guarded");
                 let (stable, tentative) = if last {
                     let f = finished.pop_front().expect("a final job has a finished phrase");
-                    let text = result.unwrap_or_else(|e| {
-                        let _ = events.send(Event::Error { speaker, message: e.to_string() });
-                        f.words.latest()
-                    });
+                    let text = match result {
+                        // Two passes heard words here, so don't wipe them.
+                        Ok(text) if text.is_empty() => f.words.settled(),
+                        Ok(text) => text,
+                        Err(e) => {
+                            let _ = events.send(Event::Error { speaker, message: e.to_string() });
+                            f.words.latest()
+                        }
+                    };
                     (text, String::new())
                 } else {
                     match result {
@@ -312,6 +317,20 @@ mod tests {
         assert!(events
             .iter()
             .any(|e| matches!(e, Event::Error { message, .. } if message.contains("busy"))));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn an_empty_final_pass_keeps_only_settled_words() {
+        let events = play(
+            Mode::WordByWord,
+            &[(2.8, true), (1.0, false)],
+            |s| async move {
+                let last = s.last() == Some(&0);
+                Ok(if last { String::new() } else { count(s) })
+            },
+        )
+        .await;
+        assert_eq!(texts(&events).last(), Some(&(0, "1", "", true)));
     }
 
     #[tokio::test(start_paused = true)]
