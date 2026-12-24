@@ -106,3 +106,5 @@ export const setHotkey = (hotkey: string) => invoke<void>("set_hotkey", { hotkey
 export const setHiddenFromCapture = (hidden: boolean) =>
   invoke<void>("set_hidden_from_capture", { hidden });
 export const onHotkey = (action: () => void) => onEvent("hotkey", action);
+/** Runs when the user starts Laika again while it's running. */
+export const onStartedAgain = (action: () => void) => onEvent("open", action);

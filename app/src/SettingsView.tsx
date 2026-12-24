@@ -137,11 +137,6 @@ export function SettingsView({ settings, onOpacity, onSave, onClose }: Props) {
             }}
           />
         </label>
-        <label>
-          Hotkey to open and close the panel
-          <HotkeyField value={draft.hotkey} onChange={(hotkey) => set({ hotkey })} />
-          <small>Click here and press the keys. Backspace turns it off.</small>
-        </label>
         {windows ? (
           <label className="check">
             <input
@@ -159,20 +154,33 @@ export function SettingsView({ settings, onOpacity, onSave, onClose }: Props) {
             you share your screen.
           </p>
         )}
+        <hr />
+        <label>
+          Hotkey to open and close the panel
+          <HotkeyField value={draft.hotkey} onChange={(hotkey) => set({ hotkey })} />
+          <small>Click here and press the keys. Backspace turns it off.</small>
+        </label>
       </div>
       <div {...panel("speech")}>
         <label>
           URL
           <input type="url" required {...text("baseUrl")} />
           <small>
-            An OpenAI-style address such as https://api.openai.com/v1, or the full endpoint that Azure
-            shows.
+            The server's OpenAI-style address, such as https://example.com/v1, or its full
+            transcription endpoint.
           </small>
         </label>
         <label>
-          Model
-          <input type="text" required {...text("model")} />
+          API key
+          <input type="password" {...text("apiKey")} />
+          <small>Leave empty if the server doesn't need one. It's stored unencrypted on this PC.</small>
         </label>
+        <label>
+          Model
+          <input type="text" {...text("model")} />
+          <small>The name your server uses for it. Needed for transcription.</small>
+        </label>
+        <hr />
         <label>
           Language
           <Select
@@ -181,12 +189,7 @@ export function SettingsView({ settings, onOpacity, onSave, onClose }: Props) {
             value={draft.language}
             onChange={(e) => set({ language: e.target.value as Language })}
           />
-          <small>Parakeet always detects it. For Whisper, choosing one is more reliable.</small>
-        </label>
-        <label>
-          API key
-          <input type="password" {...text("apiKey")} />
-          <small>Leave empty if the server doesn't need one. It's stored unencrypted on this PC.</small>
+          <small>Choosing one is usually more reliable, but some models ignore it.</small>
         </label>
         <label>
           Show text
@@ -271,6 +274,7 @@ export function SettingsView({ settings, onOpacity, onSave, onClose }: Props) {
             </div>
           </div>
         )}
+        <hr />
         <label>
           Claude Code command
           <input

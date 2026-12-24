@@ -51,6 +51,15 @@
       @apply mb-3.5 grid gap-1;
     }
 
+    hr {
+      @apply border-line;
+    }
+
+    /* About spaces its own blocks. */
+    [role="tabpanel"] > hr {
+      @apply mt-1 mb-4;
+    }
+
     .check {
       @apply grid-cols-[auto_1fr] gap-x-2;
     }

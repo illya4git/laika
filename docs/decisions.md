@@ -12,7 +12,7 @@ on one PC (RTX 3080, i5-13400), and are only a rough guide.
   [3 Building from WSL2](#3-build-for-windows-from-wsl2) · [4 Repository layout](#4-repository-layout) ·
   [22 Debian package](#22-linux-gets-a-deb-package)
 - Speech: [5 Client only](#5-laika-is-only-a-client) · [6 One API](#6-one-openai-style-api-for-local-and-cloud) ·
-  [7 Default model](#7-parakeet-is-the-default-model) · [8 Languages](#8-the-user-says-whether-the-model-detects-the-language) ·
+  [7 No default model](#7-no-default-model) · [8 Languages](#8-the-user-says-whether-the-model-detects-the-language) ·
   [9 Word by word](#9-word-by-word-by-transcribing-again) · [10 Speech detection](#10-local-speech-detection-in-pure-rust)
 - Audio: [11 Two streams](#11-two-separate-streams) · [12 Headphones](#12-headphones-are-assumed) ·
   [21 PulseAudio API](#21-linux-audio-goes-through-the-pulseaudio-api)
@@ -89,7 +89,11 @@ worked. Laika doesn't detect providers: it only checks how the URL ends.
 
 **Revisit** if a streaming API becomes common across servers. It would replace decision 9.
 
-### 7. Parakeet is the default model
+### 7. No default model
+
+The model depends on the user's server, so they enter it themselves, and Laika's interface doesn't
+name or recommend any. Unmuting without one asks for it. This replaced Parakeet as the default. We
+still test with it, for the reasons below.
 
 Ukrainian comes first, then Russian and English. Word errors on 25 clips per language, and the delay
 for two people speaking at once with 5 seconds of audio each:
@@ -113,7 +117,7 @@ the audio.
 
 Parakeet always detects the language and ignores the one it's sent. The API has no way to ask a
 model about this, so the language setting offers "Detected by the model", which is the default because
-Parakeet is the default model. It replaced a checkbox that disabled a separate picker: both sent the
+it works with any model. It replaced a checkbox that disabled a separate picker: both sent the
 same request as "Auto".
 
 An earlier version guessed from the model's name. That was removed: a guess can be wrong, and it's
@@ -271,6 +275,9 @@ that they're protected too. A setting turns this off, for example to report a bu
 
 Linux has no way for an app to ask for this, so Settings says that Laika is visible there.
 **Revisit** when desktops offer one: KDE Plasma has a manual option since 6.6.
+
+Only one Laika can run at a time. Two bars would transcribe the same call twice and compete for the
+hotkey.
 
 Without a taskbar or tray entry, Quit is a button in the panel. It asks first if there's something to
 lose.

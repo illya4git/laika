@@ -23,9 +23,9 @@ you a `.deb` package to install.
 
 1. Laika opens as a small bar at the bottom of the screen. Drag it anywhere by the dots.
 2. Open the panel with the arrows button or `Ctrl+Alt+Space`, and then **Settings**. Enter the server's
-   URL, model and API key. The URL can be a base address such as `https://api.openai.com/v1`, or the
-   full endpoint that Azure shows.
-3. For Whisper models, choose the **Language**. Parakeet always detects it.
+   URL, model and API key. The URL can be a base address such as `https://example.com/v1`, or the full
+   transcription endpoint.
+3. Choose the **Language** if you mostly speak one. Some models ignore this and always detect it.
 4. For the chat, press **Test Claude Code**. If Claude Code isn't found, enter its full path as the
    command. If it's installed in WSL2 instead of Windows, use this command:
 

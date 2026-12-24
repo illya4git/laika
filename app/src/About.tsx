@@ -45,6 +45,7 @@ export function About() {
           <p className="text-dim">AI meeting assistant with live transcription</p>
         </div>
       </div>
+      <hr />
       <section>
         <h2 className="mb-1 font-semibold">App icon</h2>
         <a
@@ -60,6 +61,7 @@ export function About() {
           Siberian icons created by Maxim Kulikov - Flaticon
         </a>
       </section>
+      <hr />
       <section>
         <h2 className="mb-1 font-semibold">Open-source software</h2>
         <p>

@@ -109,8 +109,8 @@ On Linux, run the last one with `cargo run -p laika --example listen -- …`. Fo
 
 ## Test the app without disturbing yours
 
-- **Separate settings:** a build with another identifier has its own settings and browser data. Build
-  it from `app`, and rebuild normally afterwards:
+- **Separate settings:** a build with another identifier has its own settings and browser data, and
+  can run next to your normal Laika. Build it from `app`, and rebuild normally afterwards:
 
   ```sh
   npx tauri build --no-bundle --runner cargo-xwin --target x86_64-pc-windows-msvc \

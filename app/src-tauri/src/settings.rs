@@ -72,7 +72,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             base_url: "http://127.0.0.1:8000/v1".into(),
-            model: "istupakov/parakeet-tdt-0.6b-v3-onnx".into(),
+            model: String::new(),
             api_key: String::new(),
             language: Language::Auto,
             detects_language: false,
@@ -128,7 +128,7 @@ mod tests {
     fn missing_fields_fall_back_to_defaults() {
         let settings: Settings = serde_json::from_str(r#"{"language":"en"}"#).unwrap();
         assert_eq!(settings.language, Language::English);
-        assert_eq!(settings.model, Settings::default().model);
+        assert_eq!(settings.base_url, Settings::default().base_url);
     }
 
     #[test]

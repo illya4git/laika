@@ -328,6 +328,13 @@ pub fn quit(window: WebviewWindow) -> Result<(), String> {
     window.close().map_err(|e| e.to_string())
 }
 
+/// Lets only one Laika run. Starting it again opens the panel of the one that's running.
+pub fn single_instance() -> TauriPlugin<Wry> {
+    tauri_plugin_single_instance::init(|app, _, _| {
+        let _ = app.emit("open", ());
+    })
+}
+
 /// Tells the UI when the hotkey is pressed.
 pub fn hotkeys() -> TauriPlugin<Wry> {
     tauri_plugin_global_shortcut::Builder::new()

@@ -82,8 +82,8 @@ export function App() {
   }, [hidden, report]);
 
   useEffect(() => {
-    const stop = api.onHotkey(() => setPanel());
-    return () => void stop.then((stop) => stop());
+    const stops = [api.onHotkey(() => setPanel()), api.onStartedAgain(() => setPanel(true))];
+    return () => stops.forEach((stop) => void stop.then((stop) => stop()));
   }, [setPanel]);
 
   useEffect(() => {
@@ -106,6 +106,11 @@ export function App() {
 
   function toggleStream(speaker: Speaker) {
     if (on[speaker]) return transcript.mute(speaker);
+    if (settings && !settings.model) {
+      setError("Enter the speech-to-text server and model in Settings first.");
+      setPanel(true);
+      return;
+    }
     setError(undefined);
     if (settings) listen(settings, speaker, epoch.current);
   }

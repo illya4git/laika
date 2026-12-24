@@ -210,6 +210,7 @@ it. Settings take their place while open, in four tabs: Window, Speech, AI chat 
   grows upwards by their height, so nothing else moves. If the screen ends there, the window moves
   down until they're gone.
 - **While collapsed, the hidden content is `inert`.** Otherwise it would cover the bar's buttons.
+- **Only one Laika runs at a time.** Starting it again opens the panel of the one that's running.
 - **Position:** the bar starts at the bottom centre. Its last place is saved in `position.json`, next
   to the settings, and ignored if that screen is gone.
 
@@ -247,7 +248,7 @@ Answers are rendered as Markdown without links or images.
 - Without headphones, the other people also appear under "Me".
 - A pause in the middle of a sentence can split it into two phrases.
 - The first words of a phrase can briefly appear in the wrong language.
-- Whisper can invent a word from a breath or a click.
+- Some models invent a word from a breath or a click.
 - There's no length limit on what goes to Claude, so long meetings use more of the user's plan.
 - A stopped answer is passed on to the next process as if it were complete.
 - Laika remembers one server at a time.
