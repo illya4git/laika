@@ -269,7 +269,7 @@ for follow-ups.
   ACP would need a second protocol. **Revisit** if Laika gives the AI its own tools.
 - **The prompt goes into an agent file**, because there's no option for it. The file is in Laika's own
   folder, so nothing is written to the user's Antigravity settings. Leaving out the default parts cut a
-  request from about 12,000 tokens to 500.
+  request from about 12,000 tokens to 500, or 2,700 with the tool for reading files.
 - **Permissions are set for each process.** In a test they replaced the user's saved ones. The usual
   mode, "auto", would read any file without asking, so Laika turns it off unless all tools are on.
 - **The model lists are fixed**, as for Claude. `agy models` could fill them, but it lists each model

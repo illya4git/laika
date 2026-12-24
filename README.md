@@ -15,7 +15,8 @@ It's an early prototype.
   cloud. Laika is only a client and doesn't include one.
 - **[Claude Code](https://code.claude.com)** or
   **[Antigravity CLI](https://antigravity.google/docs/cli/install/)**, signed in, if you want the AI
-  chat. On Windows, use the native installer: npm versions don't work with Laika.
+  chat. On Windows, use the native installer: npm versions don't work with Laika. To read long PDFs page
+  by page, Claude Code also needs `pdftoppm`, for example from Debian's `poppler-utils`.
 
 There are no downloads yet, so you [build Laika yourself](docs/development.md). On Debian, that gives
 you a `.deb` package to install.
