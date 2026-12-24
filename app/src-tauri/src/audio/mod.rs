@@ -1,7 +1,12 @@
-//! Captures the microphone and system audio from Windows.
+//! Captures the microphone and system audio.
+//!
+//! This file has the parts that every system shares. `system` opens the devices.
+
+#[cfg_attr(windows, path = "windows.rs")]
+#[cfg_attr(target_os = "linux", path = "linux.rs")]
+mod system;
 
 use std::{
-    collections::VecDeque,
     sync::{
         atomic::{AtomicBool, Ordering},
         Arc,
@@ -11,16 +16,11 @@ use std::{
 };
 
 use laika_core::{stt::SAMPLE_RATE, Speaker};
+use system::Stream;
 use tokio::sync::mpsc::{channel, Receiver, Sender};
-use wasapi::{
-    initialize_mta, AudioCaptureClient, AudioClient, DeviceEnumerator, Direction, SampleType,
-    StreamMode, WasapiError, WaveFormat,
-};
 
 const POLL: Duration = Duration::from_millis(20);
-/// Room for a delayed poll, in 100 ns units.
-const BUFFER: i64 = 2_000_000;
-/// Windows sends nothing while no sound plays. After this long, silence is
+/// Windows sends nothing while no sound plays, and a server can stall. After this long, silence is
 /// filled in so that phrases still end and both streams keep the same clock.
 const GAP: Duration = Duration::from_millis(200);
 const DEVICE_CHECK: Duration = Duration::from_secs(2);
@@ -49,8 +49,7 @@ pub fn start(
     let stop = Arc::new(AtomicBool::new(false));
     let capture = Capture(stop.clone());
     thread::spawn(move || {
-        // Only fails if the thread already uses another COM mode; it's new.
-        let _ = initialize_mta();
+        system::init_thread();
         let mut output = Output::new(sender);
         let mut failing = false;
         while !stop.load(Ordering::Relaxed) && output.open {
@@ -63,7 +62,7 @@ pub fn start(
             match Stream::open(speaker) {
                 Ok(stream) => {
                     failing = false;
-                    if let Err(e) = stream.pump(&stop, &muted, &mut output) {
+                    if let Err(e) = pump(stream, &stop, &muted, &mut output) {
                         eprintln!("{speaker:?} audio stopped, reconnecting: {e}");
                     }
                 }
@@ -81,7 +80,7 @@ pub fn start(
     (capture, receiver)
 }
 
-fn describe(speaker: Speaker, error: &WasapiError) -> String {
+fn describe(speaker: Speaker, error: &system::Error) -> String {
     let device = match speaker {
         Speaker::Me => "microphone",
         Speaker::Others => "system audio",
@@ -132,72 +131,29 @@ impl Output {
     }
 }
 
-struct Stream {
-    client: AudioClient,
-    capture: AudioCaptureClient,
-    direction: Direction,
-    device_id: String,
-}
-
-impl Stream {
-    fn open(speaker: Speaker) -> Result<Self, WasapiError> {
-        // Capturing from an output device records what it plays.
-        let direction = match speaker {
-            Speaker::Me => Direction::Capture,
-            Speaker::Others => Direction::Render,
-        };
-        let device = DeviceEnumerator::new()?.get_default_device(direction)?;
-        let mut client = device.get_iaudioclient()?;
-        let format = WaveFormat::new(16, 16, SampleType::Int, SAMPLE_RATE as usize, 1, None);
-        let mode = StreamMode::PollingShared {
-            autoconvert: true,
-            buffer_duration_hns: BUFFER,
-        };
-        client.initialize_client(&format, Direction::Capture, mode, None)?;
-        let capture = client.get_audiocaptureclient()?;
-        client.start_stream()?;
-        Ok(Self {
-            client,
-            capture,
-            direction,
-            device_id: device.get_id()?,
-        })
-    }
-
-    /// Runs until stopped or muted, the default device changes, or the device fails.
-    fn pump(
-        &self,
-        stop: &AtomicBool,
-        muted: &AtomicBool,
-        output: &mut Output,
-    ) -> Result<(), WasapiError> {
-        let mut bytes = VecDeque::new();
-        let mut checked = Instant::now();
-        while !stop.load(Ordering::Relaxed) && !muted.load(Ordering::Relaxed) && output.open {
-            while self.capture.get_next_packet_size()?.unwrap_or(0) > 0 {
-                self.capture.read_from_device_to_deque(&mut bytes)?;
-                let samples = bytes
-                    .make_contiguous()
-                    .as_chunks()
-                    .0
-                    .iter()
-                    .map(|b| i16::from_le_bytes(*b))
-                    .collect();
-                bytes.clear();
-                output.data(samples);
-            }
-            output.fill_gap();
-            if checked.elapsed() >= DEVICE_CHECK {
-                checked = Instant::now();
-                let default = DeviceEnumerator::new()?.get_default_device(self.direction)?;
-                if default.get_id()? != self.device_id {
-                    break;
-                }
-            }
-            thread::sleep(POLL);
+/// Runs until stopped or muted, the default device changes, or the device fails.
+fn pump(
+    mut stream: Stream,
+    stop: &AtomicBool,
+    muted: &AtomicBool,
+    output: &mut Output,
+) -> Result<(), system::Error> {
+    let mut checked = Instant::now();
+    while !stop.load(Ordering::Relaxed) && !muted.load(Ordering::Relaxed) && output.open {
+        let samples = stream.read()?;
+        if !samples.is_empty() {
+            output.data(samples);
         }
-        self.client.stop_stream()
+        output.fill_gap();
+        if checked.elapsed() >= DEVICE_CHECK {
+            checked = Instant::now();
+            if stream.default_changed()? {
+                break;
+            }
+        }
+        thread::sleep(POLL);
     }
+    Ok(())
 }
 
 #[cfg(test)]

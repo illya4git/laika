@@ -8,6 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "tauri": "tauri",
+    "linux:dev": "tauri dev",
+    "linux:build": "tauri build --no-bundle",
     "win:dev": "tauri dev",
     "win:build": "tauri build --no-bundle",
     "wsl:dev": "bash ../scripts/wsl.sh dev",

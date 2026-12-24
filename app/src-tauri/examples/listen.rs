@@ -1,8 +1,8 @@
-//! Transcribes the real microphone and system audio in a Windows console.
+//! Transcribes the real microphone and system audio in a console.
 //!
-//! listen.exe SECONDS URL MODEL LANGUAGE
+//! listen SECONDS URL MODEL LANGUAGE
 
-#[path = "../src/audio.rs"]
+#[path = "../src/audio/mod.rs"]
 mod audio;
 
 use std::{env, error::Error, sync::Arc, time::Duration};

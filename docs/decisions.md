@@ -8,12 +8,13 @@ on one PC (RTX 3080, i5-13400), and are only a rough guide.
 
 **Contents**
 
-- Platform: [1 Windows first](#1-windows-first) · [2 Tauri](#2-tauri-with-rust-and-react) ·
+- Platform: [1 Windows and Linux](#1-windows-and-linux) · [2 Tauri](#2-tauri-with-rust-and-react) ·
   [3 Building from WSL2](#3-build-for-windows-from-wsl2) · [4 Repository layout](#4-repository-layout)
 - Speech: [5 Client only](#5-laika-is-only-a-client) · [6 One API](#6-one-openai-style-api-for-local-and-cloud) ·
   [7 Default model](#7-parakeet-is-the-default-model) · [8 Languages](#8-the-user-says-whether-the-model-detects-the-language) ·
   [9 Word by word](#9-word-by-word-by-transcribing-again) · [10 Speech detection](#10-local-speech-detection-in-pure-rust)
-- Audio: [11 Two streams](#11-two-separate-streams) · [12 Headphones](#12-headphones-are-assumed)
+- Audio: [11 Two streams](#11-two-separate-streams) · [12 Headphones](#12-headphones-are-assumed) ·
+  [21 PulseAudio API](#21-linux-audio-goes-through-the-pulseaudio-api)
 - Data: [13 Nothing saved](#13-transcripts-and-chats-arent-saved) · [14 Plain-text settings](#14-settings-are-plain-text)
 - Chat: [15 Claude Code](#15-the-chat-runs-the-users-claude-code) · [16 Logins](#16-laika-never-touches-the-claude-login) ·
   [17 Processes](#17-one-process-per-conversation) · [18 Prompt](#18-the-users-prompt-is-the-system-prompt) ·
@@ -22,12 +23,13 @@ on one PC (RTX 3080, i5-13400), and are only a rough guide.
 
 ## Platform
 
-### 1. Windows first
+### 1. Windows and Linux
 
-Only Windows is supported. Capturing PC audio needs separate code on each system.
+Capturing PC audio needs separate code on each system. This lives in `audio/windows.rs` and
+`audio/linux.rs`, behind the same few functions. Linux support is in progress, for Debian with KDE
+Plasma or GNOME first. It replaces "Windows first", when only Windows was supported.
 
-**Revisit** when there's demand for macOS or Linux. Only `audio.rs`, the default Claude Code command
-and the build script are specific to Windows.
+**Revisit** when there's demand for macOS.
 
 ### 2. Tauri, with Rust and React
 
@@ -131,13 +133,23 @@ The 160 ms minimum lets through a short "так" at the cost of an occasional br
 The microphone and PC audio are captured and transcribed separately. That labels "Me" and "Others"
 without speaker recognition, and lets each side be muted. Other people aren't told apart.
 
-Windows converts both streams to 16 kHz mono, so Laika needs no resampling code. Muting closes the
+The system converts both streams to 16 kHz mono, so Laika needs no resampling code. Muting closes the
 device instead of ignoring its audio, so Windows should also stop showing the microphone as in use.
 
 ### 12. Headphones are assumed
 
 There's no echo cancellation. **Revisit** if people use Laika with speakers. Windows has a built-in
 option to try first.
+
+### 21. Linux audio goes through the PulseAudio API
+
+One backend covers PipeWire and plain PulseAudio, on any desktop, with Wayland or X11. Outputs have
+monitor sources, so PC audio needs no screen-sharing prompt. The server also converts the audio.
+
+PipeWire's own API would leave out plain PulseAudio systems, and its Rust crate needs `libclang` to
+build.
+
+**Revisit** for a sandboxed package such as Flatpak, where access to monitors may differ.
 
 ## Data
 

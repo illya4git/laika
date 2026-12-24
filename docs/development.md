@@ -4,9 +4,23 @@ How to build, run, test and change Laika. For how it works, see [Architecture](a
 
 Run `npm` commands from `app`, and `cargo` commands from the repository root.
 
-## Build from WSL2
+## Build on Linux
 
-This is the tested way. You need Node, Rust 1.95 or later, `clang`, `lld` and `llvm`, and:
+Linux support is in progress. On Debian 13 you need Node, Rust 1.95 or later from `rustup`, and:
+
+```sh
+sudo apt install build-essential libwebkit2gtk-4.1-dev libpulse-dev librsvg2-dev
+cd app && npm install
+```
+
+| Command | Result |
+|---|---|
+| `npm run linux:dev` | Debug build with live reload for the UI and Rust |
+| `npm run linux:build` | Release build: `target/release/laika` |
+
+## Build for Windows from WSL2
+
+This is the tested way for Windows. You need Node, Rust 1.95 or later, `clang`, `lld` and `llvm`, and:
 
 ```sh
 rustup target add x86_64-pc-windows-msvc
@@ -51,8 +65,15 @@ cargo xwin clippy -p laika --all-targets --target x86_64-pc-windows-msvc -- -D w
 (cd app && npm run typecheck)
 ```
 
-`cargo test` covers only `core`. The tests in `app/src-tauri` have to run on Windows. Build them
-with this command, copy the `.exe` it names to a Windows folder, and run it there:
+On Linux, also check the app itself:
+
+```sh
+cargo clippy -p laika --all-targets -- -D warnings
+cargo test -p laika
+```
+
+`cargo test` covers only `core`. To run the tests in `app/src-tauri` on Windows, build them with
+this command, copy the `.exe` it names to a Windows folder, and run it there:
 
 ```sh
 cargo xwin test -p laika --bins --no-run --target x86_64-pc-windows-msvc
@@ -69,9 +90,9 @@ WAV files must be mono, 16-bit and 16 kHz.
 |---|---|
 | `cargo run --example transcribe -- URL MODEL FILE [auto\|uk\|ru\|en]` | Sends one file |
 | `cargo run --example live -- URL MODEL LANGUAGE words\|phrases ME.wav [OTHERS.wav]` | Plays files at real speed through the live engine and reports delays |
-| `listen.exe SECONDS URL MODEL LANGUAGE` | Transcribes the real microphone and PC audio in a Windows console |
+| `listen SECONDS URL MODEL LANGUAGE` | Transcribes the real microphone and PC audio in a console |
 
-Build the last one with
+On Linux, run the last one with `cargo run -p laika --example listen -- …`. For Windows, build it with
 `cargo xwin build -p laika --example listen --target x86_64-pc-windows-msvc`.
 
 ## Test the app without disturbing yours
@@ -96,7 +117,7 @@ agreement before doing that on their PC. Chat tests use their Claude plan.
 
 ## Conventions
 
-- **Keep `core` free of Tauri and Windows.** Windows-only code belongs in `app/src-tauri`.
+- **Keep `core` free of Tauri and system-specific code.** That belongs in `app/src-tauri`.
 - **Keep both sides in step.** The types in `app/src/api.ts` mirror the Rust ones by hand.
 - **New settings need a default** in `settings.rs`, so existing files still load.
 - **Changing what Claude receives?** `FORMAT_NOTE` in `chat.rs` and `chat-message.ts` describe the

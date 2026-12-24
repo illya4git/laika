@@ -5,12 +5,12 @@ How Laika works today. For the reasons behind it, see [Decisions](decisions.md).
 ## Overview
 
 ```text
- Windows audio                      core (Rust, no window needed)
+ System audio                       core (Rust, no window needed)
 ┌───────────────┐   samples   ┌──────────────────────────────────────┐   HTTP   ┌────────────┐
 │ microphone  ──┼────────────▶│ live engine "Me"      ┐              │◀────────▶│ speech-to- │
 │ PC audio    ──┼────────────▶│ live engine "Others"  ┘ stt client   │          │ text server│
 └───────────────┘             └──────────────────┬───────────────────┘          └────────────┘
- app/src-tauri/audio.rs                          │ phrase events
+ app/src-tauri/audio                             │ phrase events
                                                  ▼
                               ┌──────────────────────────────────────┐
                               │ React UI: transcript │ chat          │
@@ -34,7 +34,8 @@ user provides.
 | `core/src/agreement.rs` | Decides which words of an unfinished phrase are settled |
 | `core/src/live.rs` | Runs one audio stream: ties the three files above together |
 | `core/src/chat.rs` | Runs Claude Code and reads its answers |
-| `app/src-tauri/src/audio.rs` | Captures the microphone and PC audio from Windows |
+| `app/src-tauri/src/audio/mod.rs` | Captures the microphone and PC audio: muting, retries and silence |
+| `app/src-tauri/src/audio/windows.rs`, `linux.rs` | Open and read the devices on each system |
 | `app/src-tauri/src/settings.rs` | Loads and saves settings, and holds their defaults |
 | `app/src-tauri/src/main.rs` | The commands that the UI can call |
 | `app/src/api.ts` | The UI's typed side of those commands |
@@ -55,11 +56,17 @@ the server and the settings.
 
 ### 1. Capture
 
-`audio.rs` asks Windows for mono 16 kHz audio from the default microphone, and from the default
-output device in loopback mode.
+Laika asks the system for mono 16 kHz audio from the default microphone and the default output:
+
+| System | API | PC audio comes from |
+|---|---|---|
+| Windows | WASAPI | the output device in loopback mode |
+| Linux | PulseAudio, which PipeWire also provides | the output's monitor source |
 
 - Windows sends no data while nothing plays. After 200 ms, the gap is filled with silence, so
   phrases still end and both sides keep the same clock.
+- On Linux, a monitor source is never used as the microphone. Some servers offer one when there's no
+  microphone.
 - The default device is checked every 2 seconds, and capture reopens if it changed.
 - Muting closes the device, and the engine receives silence instead.
 

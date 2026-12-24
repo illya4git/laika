@@ -1,7 +1,7 @@
 [workspace]
 resolver = "2"
 members = ["core", "app/src-tauri"]
-# Plain `cargo test` covers the core library; the app targets Windows.
+# Plain `cargo test` covers the core library; the app needs system libraries.
 default-members = ["core"]
 
 [workspace.package]
