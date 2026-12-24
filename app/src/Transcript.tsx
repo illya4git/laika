@@ -29,7 +29,7 @@ export function Transcript({ lines, listening }: { lines: Line[]; listening: boo
         <p className="text-dim">
           {listening
             ? "Listening. Text appears here when someone speaks."
-            : "Turn on your microphone or the PC's audio below to transcribe it. Nothing is saved."}
+            : "Turn on your microphone or the PC's audio below to transcribe it. Laika doesn't save it."}
         </p>
       )}
       {lines.map((line, i) => (

@@ -17,9 +17,10 @@ on one PC (RTX 3080, i5-13400), and are only a rough guide.
 - Audio: [11 Two streams](#11-two-separate-streams) · [12 Headphones](#12-headphones-are-assumed) ·
   [21 PulseAudio API](#21-linux-audio-goes-through-the-pulseaudio-api)
 - Data: [13 Nothing saved](#13-transcripts-and-chats-arent-saved) · [14 Plain-text settings](#14-settings-are-plain-text)
-- Chat: [15 Claude Code](#15-the-chat-runs-the-users-claude-code) · [16 Logins](#16-laika-never-touches-the-claude-login) ·
+- Chat: [15 Claude Code](#15-the-chat-runs-the-users-claude-code) · [16 Logins](#16-laika-never-touches-the-logins) ·
   [17 Processes](#17-one-process-per-conversation) · [18 Prompt](#18-the-users-prompt-is-the-system-prompt) ·
-  [19 Tools](#19-tools-are-off-by-default-and-limited-by-flags) · [20 Links and images](#20-answers-show-no-links-or-images)
+  [19 Tools](#19-tools-are-off-by-default-and-limited-by-flags) · [20 Links and images](#20-answers-show-no-links-or-images) ·
+  [29 Antigravity](#29-antigravity-works-like-claude-code)
 - Window: [23 Overlay](#23-one-overlay-window-with-two-states) ·
   [24 Hidden](#24-hidden-from-screen-capture-the-taskbar-and-the-tray) ·
   [25 No Start or Stop](#25-unmuting-is-starting) · [26 One Clear](#26-one-clear-for-transcript-and-chat) ·
@@ -178,8 +179,10 @@ build.
 
 ### 13. Transcripts and chats aren't saved
 
-Everything is in memory for the prototype. This covers Laika itself and Claude Code's session files.
-What a cloud server or Anthropic keeps is up to them.
+Laika keeps everything in memory, because the prototype has no need to save it. Claude Code is told not
+to save sessions, since it has an option for that. Antigravity has none, so its chats stay on disk.
+Laika never deletes or changes another program's files. What a cloud server, Anthropic or Google keeps
+is up to them.
 
 ### 14. Settings are plain text
 
@@ -208,15 +211,18 @@ the program running in both. So Laika starts programs directly on Windows and re
 On Linux it goes through a login shell, because Claude Code is often installed outside the path that
 apps started from the menu get.
 
-### 16. Laika never touches the Claude login
+### 16. Laika never touches the logins
 
-Laika launches the unmodified program, and the user signs in to it themselves. Don't add a Claude
-login to Laika, read or store its tokens, or send one person's requests through another's plan.
+Laika launches the unmodified programs, and the user signs in to them themselves. Don't add a login to
+Laika, read or store tokens, or send one person's requests through another's plan.
 
 [Anthropic's terms](https://code.claude.com/docs/en/legal-and-compliance) rule those out. Being free
 and open source is no exemption. The terms also tell developers who build products to use API keys,
 so **ask Anthropic before publishing Laika with this feature**. This is our reading in December
 2026, not legal advice.
+
+[Antigravity's terms](https://antigravity.google/terms) rule out the same things, but expressly allow
+running the unmodified program behind another interface.
 
 ### 17. One process per conversation
 
@@ -241,13 +247,31 @@ Laika always adds its fixed note, so that any prompt works with the transcript f
 ### 19. Tools are off by default, and limited by flags
 
 Anything said on a call ends up in the prompt, so someone could try to give Claude orders. A prompt
-asking Claude not to use tools isn't a guarantee, so the limits are enforced by Claude Code's flags.
+asking Claude not to use tools isn't a guarantee, so the limits are enforced by the program's options.
 Reading is limited to the files and folders that the user picked. "All tools" shows a warning.
 
 ### 20. Answers show no links or images
 
 An answer may be shaped by what was said on a call. A link could lead somewhere harmful, and loading
 an image could send data out.
+
+### 29. Antigravity works like Claude Code
+
+Users can pick Antigravity CLI instead, with a Google plan they already have. Everything should work
+roughly the same, so both share the process handling, the prompt and the transcript format. Tested with
+`agy` 1.6.4: the first words arrived in 2.5–4.5 seconds for a transcript of 400 lines, and in 1.3–2.2
+for follow-ups.
+
+- **Its headless mode, not its ACP server.** Headless mode exchanges JSON lines like Claude Code does.
+  ACP would need a second protocol. **Revisit** if Laika gives the AI its own tools.
+- **The prompt goes into an agent file**, because there's no option for it. The file is in Laika's own
+  folder, so nothing is written to the user's Antigravity settings. Leaving out the default parts cut a
+  request from about 12,000 tokens to 500.
+- **Permissions are set for each process.** In a test they replaced the user's saved ones. The usual
+  mode, "auto", would read any file without asking, so Laika turns it off unless all tools are on.
+- **The model lists are fixed**, as for Claude. `agy models` could fill them, but it lists each model
+  once per effort level.
+- **Settings says what Google may do with chats**, because that's less obvious than with a paid API.
 
 ## Window
 
@@ -318,14 +342,12 @@ Laika's code can't cover the icon. We keep it in the repository anyway, knowing 
 
 1. **An interactive transcript**, where the user can select and highlight parts of what was said. What
    highlighting should do is still open. The compact rows were chosen with this in mind.
-2. **Antigravity CLI** as a second chat provider. Its terms allow running the unmodified program
-   behind another interface. See [Possible](#possible-not-decided) for what its docs offer.
-3. **A polished `.deb` package**, before sharing it:
+2. **A polished `.deb` package**, before sharing it:
    - declare the minimum `libc6`, so `apt` refuses systems that are too old
    - add a licence file, once a licence is chosen, and a maintainer with a name and email
    - add a long description and a changelog, and strip debug symbols
    - consider an `apt` repository, because there are no automatic updates
-4. **An OpenAI-style chat API**, for API keys and local models. Much later.
+3. **An OpenAI-style chat API**, for API keys and local models. Much later.
 
 ## Possible, not decided
 
@@ -339,9 +361,8 @@ Both CLIs support MCP, the standard way to add tools.
 - **Antigravity: from its docs only.** Its
   [ACP server](https://antigravity.google/docs/ide/extensions/acp/) lets an app add MCP servers for
   one session, answer permission requests, and choose the model and thinking level. A
-  [custom agent](https://antigravity.google/docs/subagents/) can leave out the standard tools and
-  system prompt. Conversations are saved on disk and can be deleted, but we found no way to turn
-  saving off.
+  [custom agent](https://antigravity.google/docs/subagents/), which Laika already uses, can also name MCP
+  servers.
 
 Tools that change or send data would need the user's confirmation, for the reason given in
 [decision 19](#19-tools-are-off-by-default-and-limited-by-flags).

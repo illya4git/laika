@@ -21,7 +21,10 @@ export function IconButton({ icon: Icon, label, className = "", ...rest }: IconB
   );
 }
 
-type SelectProps = ComponentProps<"select"> & { options: readonly (readonly [string, string])[] };
+/** The hint is the option's tooltip. */
+export type Options = readonly (readonly [id: string, name: string, hint?: string])[];
+
+type SelectProps = ComponentProps<"select"> & { options: Options };
 
 export function Select({ options, className = "", ...rest }: SelectProps) {
   return (
@@ -29,8 +32,8 @@ export function Select({ options, className = "", ...rest }: SelectProps) {
       className={`rounded-lg px-2 py-1.5 enabled:hover:bg-white/10 disabled:opacity-40 ${className}`}
       {...rest}
     >
-      {options.map(([id, name]) => (
-        <option key={id} value={id} className="bg-menu text-ink">
+      {options.map(([id, name, hint]) => (
+        <option key={id} value={id} title={hint} className="bg-menu text-ink">
           {name}
         </option>
       ))}

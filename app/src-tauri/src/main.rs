@@ -8,7 +8,7 @@ mod settings;
 use std::{fs, path::PathBuf, sync::Mutex, time::Duration};
 
 use laika_core::{
-    chat::{self, Account, Chat, ChatConfig, ChatEvent},
+    chat::{self, Account, Chat, ChatConfig, ChatEvent, Provider},
     live::{self, Event, LiveConfig},
     stt::SttClient,
     Speaker,
@@ -99,12 +99,16 @@ fn mute(captures: State<Captures>, speaker: Speaker) {
 
 fn chat_config(app: &AppHandle, settings: ChatSettings) -> Result<ChatConfig, String> {
     let folder = app.path().app_local_data_dir().map_err(|e| e.to_string())?;
-    let folder = folder.join("chat");
+    let (folder, program) = match settings.provider {
+        Provider::Claude => (folder.join("chat"), settings.claude),
+        Provider::Antigravity => (folder.join("antigravity"), settings.antigravity),
+    };
     fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
     Ok(ChatConfig {
-        command: settings.command,
-        model: settings.model,
-        effort: settings.effort,
+        provider: settings.provider,
+        command: program.command,
+        model: program.model,
+        effort: program.effort,
         prompt: settings.prompt,
         tools: settings.tools,
         context: settings.context,

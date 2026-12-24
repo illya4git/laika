@@ -22,11 +22,18 @@ export type Settings = {
 
 export type Tools = "none" | "readFiles" | "all";
 
-export type ChatSettings = {
+export type Provider = "claude" | "antigravity";
+
+/** What each provider has its own of. */
+export type ProgramSettings = {
   command: string;
   model: string;
   /** Empty for the model's default. */
   effort: string;
+};
+
+export type ChatSettings = Record<Provider, ProgramSettings> & {
+  provider: Provider;
   prompt: string;
   tools: Tools;
   context: string[];

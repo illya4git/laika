@@ -73,7 +73,7 @@
     }
   }
 
-  /* Markdown from Claude. */
+  /* Markdown from the AI. */
   .answer {
     @apply wrap-anywhere;
 

@@ -1,8 +1,8 @@
 # <img src="app/src-tauri/icons/128x128.png" width="40" alt=""> Laika
 
 Laika is an AI meeting assistant for Windows and Linux. It transcribes both sides of a call live,
-with your microphone as "Me" and everything your PC plays as "Others", and lets you ask Claude about
-the meeting while it's running.
+with your microphone as "Me" and everything your PC plays as "Others", and lets you ask Claude Code or
+Antigravity about the meeting while it's running.
 
 It's an early prototype.
 
@@ -13,8 +13,9 @@ It's an early prototype.
 - **Headphones.** Without them, your microphone also picks up the other people.
 - **A speech-to-text server** with an OpenAI-style `/audio/transcriptions` endpoint, local or
   cloud. Laika is only a client and doesn't include one.
-- **[Claude Code](https://code.claude.com)**, signed in, if you want the AI chat. On Windows, use the
-  native installer: the npm version doesn't work with Laika.
+- **[Claude Code](https://code.claude.com)** or
+  **[Antigravity CLI](https://antigravity.google/docs/cli/install/)**, signed in, if you want the AI
+  chat. On Windows, use the native installer: npm versions don't work with Laika.
 
 There are no downloads yet, so you [build Laika yourself](docs/development.md). On Debian, that gives
 you a `.deb` package to install.
@@ -26,12 +27,15 @@ you a `.deb` package to install.
    URL, model and API key. The URL can be a base address such as `https://example.com/v1`, or the full
    transcription endpoint.
 3. Choose the **Language** if you mostly speak one. Some models ignore this and always detect it.
-4. For the chat, press **Test Claude Code**. If Claude Code isn't found, enter its full path as the
-   command. If it's installed in WSL2 instead of Windows, use this command:
+4. For the chat, choose the **Provider** under **AI chat** and press the **Test** button. If the
+   program isn't found, enter its full path as the command. If it's installed in WSL2 instead of
+   Windows, use this command:
 
    ```text
    wsl.exe -e bash -lc 'exec claude "$@"' claude
    ```
+
+   For Antigravity, replace both `claude` with `agy`.
 
 5. Turn on the microphone and speaker buttons to transcribe each side. Both are off when Laika opens.
    A side that's off isn't captured or sent.
@@ -41,13 +45,16 @@ Laika isn't in the taskbar or tray. To quit, use the power button in the panel.
 ## Privacy
 
 - **Audio** goes to the speech-to-text server you chose. This includes everything your PC plays.
-- **The transcript** goes to Claude only when you ask a question.
-- **Transcripts and chats** are kept in memory and are gone when you close Laika.
+- **The transcript** goes to Claude Code or Antigravity only when you ask a question.
+- **Transcripts and chats** are kept in memory and are gone when you close Laika. Antigravity also saves
+  its chats on your PC.
+- **Google** may use Antigravity chats to improve its products, and its staff may read them, unless you
+  turn off telemetry in Antigravity.
 - **Settings**, including the API key, are stored unencrypted in `settings.json`, in
   `%APPDATA%\app.laika.desktop` on Windows and `~/.config/app.laika.desktop` on Linux.
 - **Screen sharing:** on Windows, Laika is hidden from screenshots and shared screens, unless you turn
   that off. **On Linux, others can see it.**
-- **Tools** are off by default, so Claude can't read files or run commands unless you allow it.
+- **Tools** are off by default, so the AI can't read files or run commands unless you allow it.
 
 ## Documentation
 

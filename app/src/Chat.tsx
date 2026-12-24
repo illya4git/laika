@@ -1,24 +1,10 @@
 import { ArrowUp, Square } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Markdown from "react-markdown";
-import { stopChat, type ChatSettings } from "./api";
+import { stopChat, type ChatSettings, type ProgramSettings } from "./api";
 import type { Message } from "./chat-message";
+import { effortOptions, providers } from "./providers";
 import { IconButton, Select } from "./ui";
-
-const models = [
-  ["haiku", "Haiku"],
-  ["sonnet", "Sonnet"],
-  ["opus", "Opus"],
-] as const;
-
-const efforts = [
-  ["", "Default effort"],
-  ["low", "Low"],
-  ["medium", "Medium"],
-  ["high", "High"],
-  ["xhigh", "Extra high"],
-  ["max", "Max"],
-] as const;
 
 type Props = {
   messages: Message[];
@@ -35,6 +21,15 @@ export function Chat({ messages, settings, visible, onAsk, onChange }: Props) {
   const field = useRef<HTMLTextAreaElement>(null);
   const following = useRef(true);
   const running = messages.at(-1)?.state === "running";
+  const { provider } = settings;
+  const { model, effort } = settings[provider];
+  const change = (next: Partial<ProgramSettings>) =>
+    onChange({ [provider]: { ...settings[provider], ...next } });
+
+  function changeModel(model: string) {
+    const offered = effortOptions(provider, model).some(([id]) => id === effort);
+    change({ model, effort: offered ? effort : "" });
+  }
 
   useLayoutEffect(() => {
     const el = box.current;
@@ -68,8 +63,8 @@ export function Chat({ messages, settings, visible, onAsk, onChange }: Props) {
       >
         {messages.length === 0 && (
           <p className="text-dim">
-            Ask about the meeting, even while it's running. The transcript goes to Claude only when
-            you ask.
+            Ask about the meeting, even while it's running. The transcript goes to{" "}
+            {providers[provider].name} only when you ask.
           </p>
         )}
         {messages.map((m) => (
@@ -121,18 +116,18 @@ export function Chat({ messages, settings, visible, onAsk, onChange }: Props) {
           <Select
             aria-label="Model"
             title="Model"
-            options={models}
-            value={settings.model}
+            options={providers[provider].models}
+            value={model}
             disabled={running}
-            onChange={(e) => onChange({ model: e.target.value })}
+            onChange={(e) => changeModel(e.target.value)}
           />
           <Select
             aria-label="Effort"
             title="Effort: higher levels think longer and use more of your plan"
-            options={efforts}
-            value={settings.effort}
+            options={effortOptions(provider, model)}
+            value={effort}
             disabled={running}
-            onChange={(e) => onChange({ effort: e.target.value })}
+            onChange={(e) => change({ effort: e.target.value })}
           />
           <span className="flex-1" />
           {running ? (

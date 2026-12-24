@@ -4,7 +4,7 @@ import type { ChatSettings } from "./api";
 import { buildMessage, type Message, type Sent } from "./chat-message";
 import type { Line } from "./lines";
 
-/** Holds the conversation with Claude. */
+/** Holds the conversation with the AI. */
 export function useChat() {
   const [messages, setMessages] = useState<Message[]>([]);
   const ids = useRef(0);

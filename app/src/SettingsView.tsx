@@ -3,9 +3,10 @@ import { X } from "lucide-react";
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { About } from "./About";
-import type { ChatSettings, Language, Mode, Settings, Tools } from "./api";
+import type { ChatSettings, Language, Mode, Provider, Settings, Tools } from "./api";
 import { CheckChat } from "./CheckChat";
 import { HotkeyField } from "./HotkeyField";
+import { providerOptions, providers } from "./providers";
 import { button, IconButton, primaryButton, Select } from "./ui";
 
 const windows = navigator.userAgent.includes("Windows");
@@ -60,6 +61,8 @@ export function SettingsView({ settings, onOpacity, onSave, onClose }: Props) {
   });
 
   const chat = draft.chat;
+  const { name, program } = providers[chat.provider];
+  const { command, model } = chat[chat.provider];
   const setChat = (change: Partial<ChatSettings>) =>
     setDraft((old) => ({ ...old, chat: { ...old.chat, ...change } }));
 
@@ -230,7 +233,7 @@ export function SettingsView({ settings, onOpacity, onSave, onClose }: Props) {
             value={chat.prompt}
             onChange={(e) => setChat({ prompt: e.target.value })}
           />
-          <small>Instructions for the whole chat, sent as Claude's system prompt.</small>
+          <small>Instructions for the whole chat, sent as {name}'s system prompt.</small>
         </label>
         <label>
           Tools
@@ -242,8 +245,8 @@ export function SettingsView({ settings, onOpacity, onSave, onClose }: Props) {
           />
           {chat.tools === "all" && (
             <small className="text-warn!">
-              Claude can run commands and change files on this PC. Something said on a call could
-              trick it into doing so.
+              {name} can run commands and change files on this PC. Something said on a call could trick
+              it into doing so.
             </small>
           )}
         </label>
@@ -276,22 +279,39 @@ export function SettingsView({ settings, onOpacity, onSave, onClose }: Props) {
         )}
         <hr />
         <label>
-          Claude Code command
+          Provider
+          <Select
+            className="field"
+            options={providerOptions}
+            value={chat.provider}
+            onChange={(e) => setChat({ provider: e.target.value as Provider })}
+          />
+          {chat.provider === "antigravity" && (
+            <small>
+              Antigravity saves chats on this PC. Unless you turn off telemetry in its settings, Google
+              may use them to improve its products, and its staff may read them.
+            </small>
+          )}
+        </label>
+        <label>
+          {program} command
           <input
             type="text"
             required
             spellCheck={false}
             className="field"
-            value={chat.command}
-            onChange={(e) => setChat({ command: e.target.value })}
+            value={command}
+            onChange={(e) =>
+              setChat({ [chat.provider]: { ...chat[chat.provider], command: e.target.value } })
+            }
           />
           <small>
-            Uses the account you're signed in to in Claude Code. If it isn't found, enter its full
-            path, in quotes if it contains spaces.
+            Uses the account you're signed in to in {program}. If it isn't found, enter its full path,
+            in quotes if it contains spaces.
           </small>
         </label>
         {/* A new command or model needs a new test. */}
-        <CheckChat key={`${chat.command}\n${chat.model}`} settings={chat} />
+        <CheckChat key={`${chat.provider}\n${command}\n${model}`} settings={chat} />
       </div>
       <div {...panel("about")}>
         <About />

@@ -19,11 +19,12 @@ How Laika works today. For the reasons behind it, see [Decisions](decisions.md).
                                                              ▼
                               ┌──────────────────────────────────────┐  stdin/  ┌────────────┐
                               │ core: chat                           │◀────────▶│ Claude Code│
-                              └──────────────────────────────────────┘  stdout  └────────────┘
+                              └──────────────────────────────────────┘  stdout  │ or agy     │
+                                                                                └────────────┘
 ```
 
-Laika is only a client. The speech-to-text server and Claude Code are separate programs that the
-user provides.
+Laika is only a client. The speech-to-text server, Claude Code and Antigravity CLI (`agy`) are
+separate programs that the user provides.
 
 ## Where things live
 
@@ -33,7 +34,8 @@ user provides.
 | `core/src/phrases.rs` | Splits audio into phrases with voice activity detection |
 | `core/src/agreement.rs` | Decides which words of an unfinished phrase are settled |
 | `core/src/live.rs` | Runs one audio stream: ties the three files above together |
-| `core/src/chat.rs` | Runs Claude Code and reads its answers |
+| `core/src/chat/mod.rs` | Runs the chosen AI program and streams its answers |
+| `core/src/chat/claude.rs`, `antigravity.rs` | What differs between them: options, messages and the login check |
 | `app/src-tauri/src/audio/mod.rs` | Captures the microphone and PC audio: retries and silence |
 | `app/src-tauri/src/audio/windows.rs`, `linux.rs` | Open and read the devices on each system |
 | `app/src-tauri/src/overlay/mod.rs` | The floating window: its place on the screen, opening and closing, and the hotkey |
@@ -44,7 +46,8 @@ user provides.
 | `app/src-tauri/laika.desktop` | Template for the Linux menu entry |
 | `app/src/api.ts` | The UI's typed side of those commands |
 | `app/src/lines.ts` | Keeps transcript lines in spoken order |
-| `app/src/chat-message.ts` | Builds the text sent to Claude for each question |
+| `app/src/chat-message.ts` | Builds the text sent to the AI for each question |
+| `app/src/providers.ts` | The names, models and effort levels of each provider |
 | `app/src/usePanel.ts` | Animates between the bar and the panel |
 | `app/src/useTranscript.ts`, `useChat.ts` | Hold the transcript and the chat |
 | `app/src/App.tsx` | Ties these together: Clear, Undo, Settings and Quit |
@@ -132,17 +135,21 @@ A query string is kept in both cases.
 
 ## AI chat
 
-`chat.rs` starts one Claude Code process per conversation in non-interactive mode. It exchanges
-JSON lines with it over stdin and stdout, and streams the answer to the UI.
+The user picks a provider in Settings: Claude Code or Antigravity CLI. `core/src/chat` starts one
+process of it per conversation in non-interactive mode. It exchanges JSON lines with it over stdin and
+stdout, and streams the answer to the UI. Both work the same way except where noted.
 
-### What Claude receives
+The command, model and effort are kept per provider. The prompt, tools and context are shared.
+
+### What the AI receives
 
 The system prompt is set when the process starts:
 
 1. the user's prompt from Settings
 2. a fixed note (`FORMAT_NOTE`) that explains the message format and says to treat transcripts as
    data
-3. the paths of the context files, if tools are on
+3. the paths of the context files, if tools are on. Antigravity can't list folders, so it gets the
+   names of up to 200 files, without hidden ones.
 
 Each question is one message, built in `chat-message.ts`:
 
@@ -168,13 +175,13 @@ The UI starts a new process, and sends the whole transcript again, after any of 
 | Event | Earlier questions and answers |
 |---|---|
 | Stop, or an error | sent again |
-| A change of model, effort or other chat settings | sent again |
+| A change of provider, model, effort or other chat settings | sent again |
 | Clear | removed |
 | Undo, if something was asked after Clear | sent again |
 
 Stop works by ending the process.
 
-### Command-line flags
+### Claude Code's flags
 
 | Purpose | Flags |
 |---|---|
@@ -190,10 +197,28 @@ The default command is `claude` on Windows. On Linux it goes through a login she
 files write `C:\` as `//c/`, the form Claude Code expects. If the user enters a command that starts
 with `wsl`, Windows paths are translated to WSL ones.
 
-### Test Claude Code
+### Antigravity's options
 
-`check` runs `auth status`, which is free, and then asks one tiny question. Only a real answer
-proves that the login, the plan and the model all work.
+| Purpose | Options |
+|---|---|
+| Set the prompt | `--agent laika`, an agent file that Laika writes before each start |
+| Leave out the default prompt, tools and the user's rules | `excludeDefaultComponents` in that file |
+| Limit permissions for this process | `--settings` with a JSON object |
+| Tools: none | no tools in the file, and rules that deny everything |
+| Tools: read chosen files | `read_file` in the file, and a `read_file(path)` rule for each path |
+| Tools: all | file, command and web search tools in the file, and `--mode auto` |
+
+It runs in a folder of its own, which holds only the agent file, in `.agents/agents`. The default
+command is `agy`, started the same way as `claude`.
+
+When Antigravity isn't allowed to use a tool, it ends the answer there and reports success. If nothing
+was written by then, Laika shows an error.
+
+### Test the provider
+
+`check` runs `claude auth status` or `agy login --status`, which are free, and then asks one tiny
+question. Only a real answer proves that the login, the plan and the model all work. Antigravity
+doesn't say which plan it uses.
 
 ## Window
 
@@ -250,10 +275,14 @@ Answers are rendered as Markdown without links or images.
 - A pause in the middle of a sentence can split it into two phrases.
 - The first words of a phrase can briefly appear in the wrong language.
 - Some models invent a word from a breath or a click.
-- There's no length limit on what goes to Claude, so long meetings use more of the user's plan.
+- There's no length limit on what goes to the AI, so long meetings use more of the user's plan.
 - A stopped answer is passed on to the next process as if it were complete.
 - Laika remembers one server at a time.
 - On Windows, only Claude Code in WSL2 has been tested, not the native one that's now the default.
+  Antigravity has been tried on Linux, and started through `wsl.exe`, but not from the app on Windows.
+- Antigravity saves its chats on disk, and Laika leaves them there.
+- The user's global Antigravity hooks also run for Laika's chats.
+- With Antigravity's "Read the files below", files in the system's temporary folder can be read too.
 - On Linux, the overlay window has only been type-checked, never run. Before it, Laika had been tried
   on Debian 13 with KDE Plasma on Wayland, not on GNOME or with plain PulseAudio.
 - File pickers opened from Settings aren't hidden from screen sharing.

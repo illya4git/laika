@@ -6,7 +6,7 @@ export type Message = {
   /** Goes up with each Clear, which hides everything older. */
   epoch: number;
   answer: string;
-  /** What Claude is doing, shown until the next text arrives. */
+  /** What the AI is doing, shown until the next text arrives. */
   tool?: string;
   state: "running" | "done" | "stopped" | "failed";
   error?: string;

@@ -106,6 +106,7 @@ WAV files must be mono, 16-bit and 16 kHz.
 |---|---|
 | `cargo run --example transcribe -- URL MODEL FILE [auto\|uk\|ru\|en]` | Sends one file |
 | `cargo run --example live -- URL MODEL LANGUAGE words\|phrases ME.wav [OTHERS.wav]` | Plays files at real speed through the live engine and reports delays |
+| `cargo run --example ask -- claude\|antigravity COMMAND MODEL none\|read\|all [CONTEXT]… -- QUESTION…` | Asks the AI chat, using a little of your plan. Needs no speech-to-text server. |
 | `listen SECONDS URL MODEL LANGUAGE` | Transcribes the real microphone and PC audio in a console |
 
 On Linux, run the last one with `cargo run -p laika --example listen -- …`. For Windows, build it with
@@ -136,14 +137,15 @@ On Linux, run the last one with `cargo run -p laika --example listen -- …`. Fo
 - **No real audio:** point Laika at a small local server that returns fixed text.
 
 Unmuting a side opens the real microphone and captures everything the PC plays. Get the user's
-agreement before doing that on their PC. Chat tests use their Claude plan.
+agreement before doing that on their PC. Chat tests use their Claude or Google plan. Don't edit or
+delete files that belong to Claude Code or Antigravity.
 
 ## Conventions
 
 - **Keep `core` free of Tauri and system-specific code.** That belongs in `app/src-tauri`.
 - **Keep both sides in step.** The types in `app/src/api.ts` mirror the Rust ones by hand.
 - **New settings need a default** in `settings.rs`, so existing files still load.
-- **Changing what Claude receives?** `FORMAT_NOTE` in `chat.rs` and `chat-message.ts` describe the
+- **Changing what the AI receives?** `FORMAT_NOTE` in `chat/mod.rs` and `chat-message.ts` describe the
   same format, so change them together.
 - **The panel's size is in three places:** `overlay/mod.rs`, `tauri.conf.json` and, without the border
   and bottom row, `App.tsx`. Change them together.

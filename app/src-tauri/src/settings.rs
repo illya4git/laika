@@ -6,7 +6,7 @@ use std::{
 };
 
 use laika_core::{
-    chat::Tools,
+    chat::{Provider, Tools},
     live::Mode,
     stt::{Language, SttConfig},
 };
@@ -36,34 +36,65 @@ pub struct Settings {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct ChatSettings {
+    pub provider: Provider,
+    pub claude: ProgramSettings,
+    pub antigravity: ProgramSettings,
+    pub prompt: String,
+    pub tools: Tools,
+    pub context: Vec<PathBuf>,
+    /// From older files, which only knew Claude. Never saved.
+    #[serde(flatten, skip_serializing)]
+    old_claude: OldClaude,
+}
+
+/// What each provider has its own of.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProgramSettings {
     pub command: String,
     pub model: String,
     /// Empty for the model's default.
     pub effort: String,
-    pub prompt: String,
-    pub tools: Tools,
-    pub context: Vec<PathBuf>,
 }
 
-/// Linux needs a login shell to find Claude Code when Laika starts from the app menu.
-const CLAUDE_COMMAND: &str = if cfg!(windows) {
-    "claude"
-} else {
-    r#"bash -lc 'exec claude "$@"' claude"#
-};
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+struct OldClaude {
+    command: Option<String>,
+    model: Option<String>,
+    effort: Option<String>,
+}
+
+/// Linux needs a login shell to find the program when Laika starts from the app menu.
+fn default_command(program: &str) -> String {
+    if cfg!(windows) {
+        program.into()
+    } else {
+        format!(r#"bash -lc 'exec {program} "$@"' {program}"#)
+    }
+}
 
 impl Default for ChatSettings {
     fn default() -> Self {
         Self {
-            command: CLAUDE_COMMAND.into(),
-            model: "sonnet".into(),
-            effort: String::new(),
+            provider: Provider::Claude,
+            claude: ProgramSettings {
+                command: default_command("claude"),
+                model: "sonnet".into(),
+                effort: String::new(),
+            },
+            antigravity: ProgramSettings {
+                command: default_command("agy"),
+                model: "gemini-helium".into(),
+                effort: String::new(),
+            },
             prompt: "You are Laika, a meeting assistant. Answer questions about the meeting \
                      briefly, in the language of the question. If the transcript doesn't \
                      contain the answer, say so."
                 .into(),
             tools: Tools::None,
             context: Vec::new(),
+            old_claude: OldClaude::default(),
         }
     }
 }
@@ -99,6 +130,17 @@ impl Settings {
         let mut settings: Self = serde_json::from_slice(bytes)?;
         if std::mem::take(&mut settings.detects_language) {
             settings.language = Language::Auto;
+        }
+        let old = std::mem::take(&mut settings.chat.old_claude);
+        let claude = &mut settings.chat.claude;
+        for (old, new) in [
+            (old.command, &mut claude.command),
+            (old.model, &mut claude.model),
+            (old.effort, &mut claude.effort),
+        ] {
+            if let Some(old) = old {
+                *new = old;
+            }
         }
         Ok(settings)
     }
@@ -140,6 +182,25 @@ mod tests {
     }
 
     #[test]
+    fn older_chat_settings_belong_to_claude() {
+        let old =
+            br#"{"chat":{"command":"wsl claude","model":"opus","effort":"low","prompt":"Hi"}}"#;
+        let settings = Settings::parse(old).unwrap();
+        assert_eq!(settings.chat.provider, Provider::Claude);
+        assert_eq!(settings.chat.claude.command, "wsl claude");
+        assert_eq!(settings.chat.claude.model, "opus");
+        assert_eq!(settings.chat.claude.effort, "low");
+        assert_eq!(settings.chat.prompt, "Hi");
+        assert_eq!(
+            settings.chat.antigravity,
+            ChatSettings::default().antigravity
+        );
+
+        let saved = serde_json::to_vec(&settings).unwrap();
+        assert_eq!(Settings::parse(&saved).unwrap(), settings);
+    }
+
+    #[test]
     fn uses_the_names_the_ui_expects() {
         let json = serde_json::to_value(Settings::default()).unwrap();
         for key in [
@@ -159,5 +220,14 @@ mod tests {
         assert_eq!(json["language"], "auto");
         assert_eq!(json["mode"], "wordByWord");
         assert_eq!(json["chat"]["tools"], "none");
+        assert_eq!(json["chat"]["provider"], "claude");
+        for provider in ["claude", "antigravity"] {
+            for key in ["command", "model", "effort"] {
+                assert!(
+                    json["chat"][provider].get(key).is_some(),
+                    "{provider} {key}"
+                );
+            }
+        }
     }
 }

@@ -12,7 +12,9 @@ Rules that are easy to break:
 
 - Laika is only a client. Don't add code or scripts that install, start or manage a speech-to-text
   server.
-- Never handle Claude logins or tokens. Laika only launches the user's own Claude Code.
+- Never handle Claude or Google logins or tokens. Laika only launches the user's own Claude Code or
+  Antigravity CLI.
+- Never change or delete files that belong to those programs.
 - Keep `core` free of Tauri and system-specific code.
 - Don't start a recording on the user's PC without asking. It opens the real microphone.
 - Never commit API keys, recordings or transcripts.
