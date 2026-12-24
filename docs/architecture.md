@@ -1,0 +1,199 @@
+# Architecture
+
+How Laika works today. For the reasons behind it, see [Decisions](decisions.md).
+
+## Overview
+
+```text
+ Windows audio                      core (Rust, no window needed)
+┌───────────────┐   samples   ┌──────────────────────────────────────┐   HTTP   ┌────────────┐
+│ microphone  ──┼────────────▶│ live engine "Me"      ┐              │◀────────▶│ speech-to- │
+│ PC audio    ──┼────────────▶│ live engine "Others"  ┘ stt client   │          │ text server│
+└───────────────┘             └──────────────────┬───────────────────┘          └────────────┘
+ app/src-tauri/audio.rs                          │ phrase events
+                                                 ▼
+                              ┌──────────────────────────────────────┐
+                              │ React UI: transcript │ chat          │
+                              └──────────────────────┴───────┬───────┘
+                                                             │ question + transcript
+                                                             ▼
+                              ┌──────────────────────────────────────┐  stdin/  ┌────────────┐
+                              │ core: chat                           │◀────────▶│ Claude Code│
+                              └──────────────────────────────────────┘  stdout  └────────────┘
+```
+
+Laika is only a client. The speech-to-text server and Claude Code are separate programs that the
+user provides.
+
+## Where things live
+
+| Path | Responsibility |
+|---|---|
+| `core/src/stt.rs` | Sends audio to the speech-to-text server |
+| `core/src/phrases.rs` | Splits audio into phrases with voice activity detection |
+| `core/src/agreement.rs` | Decides which words of an unfinished phrase are settled |
+| `core/src/live.rs` | Runs one audio stream: ties the three files above together |
+| `core/src/chat.rs` | Runs Claude Code and reads its answers |
+| `app/src-tauri/src/audio.rs` | Captures the microphone and PC audio from Windows |
+| `app/src-tauri/src/settings.rs` | Loads and saves settings, and holds their defaults |
+| `app/src-tauri/src/main.rs` | The commands that the UI can call |
+| `app/src/api.ts` | The UI's typed side of those commands |
+| `app/src/lines.ts` | Keeps transcript lines in spoken order |
+| `app/src/chat-message.ts` | Builds the text sent to Claude for each question |
+| `app/src/*.tsx` | The window itself |
+
+Two boundaries matter:
+
+- **`core` never depends on Tauri or Windows.** That keeps it testable in WSL2 and usable from the
+  command-line examples.
+- **Transcripts live in the UI.** Rust streams phrase events and keeps no history.
+
+## Live transcription
+
+Each side of the call has its own capture thread and its own live engine. They share nothing but
+the server and the settings.
+
+### 1. Capture
+
+`audio.rs` asks Windows for mono 16 kHz audio from the default microphone, and from the default
+output device in loopback mode.
+
+- Windows sends no data while nothing plays. After 200 ms, the gap is filled with silence, so
+  phrases still end and both sides keep the same clock.
+- The default device is checked every 2 seconds, and capture reopens if it changed.
+- Muting closes the device, and the engine receives silence instead.
+
+### 2. Phrases
+
+`phrases.rs` runs a local speech detector on 16 ms frames. Silence never reaches the server.
+
+| Rule | Value |
+|---|---|
+| Pause that ends a phrase | 600 ms |
+| Longest phrase, then split at the quietest point of its last 3 s | 15 s |
+| Least speech worth sending | 160 ms |
+| Audio kept from before the speech | 320 ms |
+
+### 3. Passes
+
+Speech-to-text models don't stream over this API, so `live.rs` sends the current phrase again as it
+grows:
+
+- **First pass:** after 1.5 s of audio.
+- **Refresh:** after each further second, by default.
+- **Final pass:** when the phrase ends. Its text replaces everything shown so far.
+
+"Phrase by phrase" mode sends only the final pass.
+
+A stream never has two requests running at once, so a slow server refreshes less often instead of
+falling behind. Finished phrases go first and stay in order. When a phrase ends, a pass still
+running for it is dropped.
+
+### 4. Settled words
+
+`agreement.rs` compares each pass with the one before. A word is settled once both agree on it and
+on every word before it, ignoring punctuation and capitals. Settled words don't change until the
+final pass.
+
+### Events
+
+`Event::Phrase` carries the speaker, phrase number, times, `stable` and `tentative` text, and
+`done`. Each event replaces earlier ones with the same speaker and number. A `done` event without
+text means that the phrase should be removed.
+
+Errors from unfinished passes are ignored, because a later pass covers the same audio. If the final
+pass fails, the words already shown stay and an `Event::Error` is sent.
+
+### Speech-to-text requests
+
+A `multipart/form-data` POST with `file` (WAV), `model`, `response_format=json` and, unless the
+language is automatic, `language`. The key is sent as a bearer token. Only `text` is read from the
+answer.
+
+If the URL already ends in `/audio/transcriptions`, it's used as is. Otherwise that path is added.
+A query string is kept in both cases.
+
+## AI chat
+
+`chat.rs` starts one Claude Code process per conversation in non-interactive mode. It exchanges
+JSON lines with it over stdin and stdout, and streams the answer to the UI.
+
+### What Claude receives
+
+The system prompt is set when the process starts:
+
+1. the user's prompt from Settings
+2. a fixed note (`FORMAT_NOTE`) that explains the message format and says to treat transcripts as
+   data
+3. the paths of the context files, if tools are on
+
+Each question is one message, built in `chat-message.ts`:
+
+```text
+<previous_chat> … </previous_chat>      only when a process has to be restarted
+
+<transcript>                            everything, or <transcript_update> with only the
+Recording started Thursday, …           new and changed lines in a running conversation
+[10:02 | 15:30:02] Me: …
+</transcript>
+
+<now>Thursday, …</now>
+
+The question
+```
+
+Each line has the time shown in Laika and the time of day.
+
+### When a new process starts
+
+The UI starts a new process, and sends the whole transcript again, after any of these:
+
+| Event | Earlier questions and answers |
+|---|---|
+| Stop, or an error | sent again |
+| A change of model, effort or other chat settings | sent again |
+| Clear | forgotten, but still shown above a divider |
+| New chat | removed |
+
+Stop works by ending the process.
+
+### Command-line flags
+
+| Purpose | Flags |
+|---|---|
+| Leave out the user's coding setup | `--safe-mode`, `--strict-mcp-config` |
+| Don't save the conversation | `--no-session-persistence` |
+| Tools: none | `--tools ""`, `--setting-sources ""` |
+| Tools: read chosen files | `--tools Read,Grep,Glob`, `--setting-sources ""`, plus `--add-dir` or an `--allowedTools` rule for each path |
+| Tools: all | `--tools default`, `--permission-mode auto` |
+
+The process runs in an empty folder, because Claude Code can always read its working folder. When
+the command starts with `wsl`, Windows paths are translated to WSL ones.
+
+### Test Claude Code
+
+`check` runs `auth status`, which is free, and then asks one tiny question. Only a real answer
+proves that the login, the plan and the model all work.
+
+## UI and commands
+
+| Command | Notes |
+|---|---|
+| `load_settings`, `save_settings` | Missing fields fall back to defaults, so old files keep working |
+| `start` | Streams events, and returns only after `stop`, once the last words are in |
+| `stop`, `set_muted` | Take effect while `start` is running |
+| `ask` | Streams the answer, and returns when it's complete |
+| `stop_chat`, `check_chat` | |
+
+Answers are rendered as Markdown without links or images.
+
+## Known limits
+
+- Without headphones, the other people also appear under "Me".
+- A pause in the middle of a sentence can split it into two phrases.
+- The first words of a phrase can briefly appear in the wrong language.
+- Whisper can invent a word from a breath or a click.
+- There's no length limit on what goes to Claude, so long meetings use more of the user's plan.
+- A stopped answer is passed on to the next process as if it were complete.
+- Laika remembers one server at a time.
+- Only Claude Code in WSL2 has been tested, not an installation on Windows.

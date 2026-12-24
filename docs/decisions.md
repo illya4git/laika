@@ -1,0 +1,218 @@
+# Decisions
+
+Why Laika is built the way it is. [Architecture](architecture.md) describes the result.
+
+Each entry gives the decision, the reasons, and what would make us **revisit** it. When you change
+one, update its entry and keep a line about what it replaced. Measurements are from December 2026
+on one PC (RTX 3080, i5-13400), and are only a rough guide.
+
+**Contents**
+
+- Platform: [1 Windows first](#1-windows-first) · [2 Tauri](#2-tauri-with-rust-and-react) ·
+  [3 Building from WSL2](#3-build-for-windows-from-wsl2) · [4 Repository layout](#4-repository-layout)
+- Speech: [5 Client only](#5-laika-is-only-a-client) · [6 One API](#6-one-openai-style-api-for-local-and-cloud) ·
+  [7 Default model](#7-parakeet-is-the-default-model) · [8 Languages](#8-the-user-says-whether-the-model-detects-the-language) ·
+  [9 Word by word](#9-word-by-word-by-transcribing-again) · [10 Speech detection](#10-local-speech-detection-in-pure-rust)
+- Audio: [11 Two streams](#11-two-separate-streams) · [12 Headphones](#12-headphones-are-assumed)
+- Data: [13 Nothing saved](#13-transcripts-and-chats-arent-saved) · [14 Plain-text settings](#14-settings-are-plain-text)
+- Chat: [15 Claude Code](#15-the-chat-runs-the-users-claude-code) · [16 Logins](#16-laika-never-touches-the-claude-login) ·
+  [17 Processes](#17-one-process-per-conversation) · [18 Prompt](#18-the-users-prompt-is-the-system-prompt) ·
+  [19 Tools](#19-tools-are-off-by-default-and-limited-by-flags) · [20 Links and images](#20-answers-show-no-links-or-images)
+- [Planned](#planned) · [Decided against](#decided-against)
+
+## Platform
+
+### 1. Windows first
+
+Only Windows is supported. Capturing PC audio needs separate code on each system.
+
+**Revisit** when there's demand for macOS or Linux. Only `audio.rs`, the default Claude Code command
+and the build script are specific to Windows.
+
+### 2. Tauri, with Rust and React
+
+- **Tauri over Electron:** it uses the system's web view instead of bundling a browser, and Rust
+  handles audio capture well.
+- **Over a web app:** a browser asks what to share every time, and can't capture PC audio freely.
+- **React** is the framework the maintainer knows best.
+
+We stay on Tauri 2, because version 3 was still an alpha.
+
+### 3. Build for Windows from WSL2
+
+A Tauri app built normally inside WSL2 is a Linux app, which can't hear Windows audio. So WSL2
+cross-compiles the Windows app with `cargo-xwin` and launches it on Windows. Building on Windows
+should also work, but hasn't been tried yet.
+
+### 4. Repository layout
+
+`core` is a separate crate, so its tests build in seconds without Tauri, and command-line tools can
+use it without a window. The compiler also enforces that boundary.
+
+All Node files stay in `app`, which follows Tauri's standard layout. The root holds only the Rust
+workspace, so both crates share one lockfile and one build folder.
+
+## Speech
+
+### 5. Laika is only a client
+
+Users point Laika at a server by URL. The app, its scripts and this repository don't install, start
+or manage one. Server setups used for testing stay out of git.
+
+This keeps large models and GPU drivers out of the app, and lets a weak PC use a stronger one.
+
+### 6. One OpenAI-style API for local and cloud
+
+Local and cloud servers get the same request, so switching only means changing settings. Laika
+relies on nothing but the `text` in the answer, because other fields differ between servers.
+
+**Full endpoints are accepted too**, because of Azure. Its OpenAI-style address answered
+`DeploymentNotFound` for a transcription deployment, while the full endpoint shown in its portal
+worked. Laika doesn't detect providers: it only checks how the URL ends.
+
+**Revisit** if a streaming API becomes common across servers. It would replace decision 9.
+
+### 7. Parakeet is the default model
+
+Ukrainian comes first, then Russian and English. Word errors on 25 clips per language, and the delay
+for two people speaking at once with 5 seconds of audio each:
+
+| Model | Ukrainian | Russian | English | GPU delay | Delay on 4 CPU cores |
+|---|---|---|---|---|---|
+| Parakeet TDT 0.6B v3 | 5.5% | 3.7% | 5.8% | 0.36 s | 1.9 s |
+| Whisper large-v3 | 7.4% | 4.4% | 4.1% | 1.26 s | – |
+| Whisper large-v3 turbo | 7.8% | 4.8% | 5.2% | 0.58 s | – |
+| Whisper small | 21.4% | 7.8% | 6.3% | – | 3.9 s |
+| Whisper base | 45.4% | 20.0% | 8.2% | – | 2.0 s |
+
+The clips are clean read speech from [FLEURS](https://huggingface.co/datasets/google/fleurs), so
+real meetings will do worse, and the top three are close. Parakeet also has the best chance on a PC
+without a GPU: Whisper pads every request to 30 seconds, while Parakeet's cost follows the length of
+the audio.
+
+**Revisit** with recordings of real meetings.
+
+### 8. The user says whether the model detects the language
+
+Parakeet always detects the language and ignores the one it's sent. The API has no way to ask a
+model about this, so there's a checkbox in Settings that disables the language picker.
+
+An earlier version guessed from the model's name. That was removed: a guess can be wrong, and it's
+simpler if only the user changes the setting.
+
+"Auto" is less reliable than choosing a language. From the first 1.5 seconds of speech, Whisper
+turbo recognised Ukrainian in only 11 of 25 clips, mostly taking it for Russian.
+
+### 9. Word by word, by transcribing again
+
+Seeing words appear while someone speaks makes a transcript feel live. Because the API doesn't
+stream, Laika sends the growing phrase again about once a second, and settles the words that two
+passes agree on.
+
+The price is many more requests: about 60 in a 49-second test with two speakers. "Phrase by phrase"
+is there for slow or paid servers.
+
+- **The first pass waits for 1.5 seconds.** With less audio, Parakeet often guessed in the wrong
+  language.
+- **The final pass replaces everything**, since it has the most context.
+
+### 10. Local speech detection in pure Rust
+
+Detecting speech on the PC ends phrases at natural pauses and keeps silence away from the server,
+which saves money and stops Whisper from inventing text. `earshot` needs no native libraries, so it
+cross-compiles cleanly, unlike options built on ONNX Runtime.
+
+The 160 ms minimum lets through a short "так" at the cost of an occasional breath or click.
+
+## Audio
+
+### 11. Two separate streams
+
+The microphone and PC audio are captured and transcribed separately. That labels "Me" and "Others"
+without speaker recognition, and lets each side be muted. Other people aren't told apart.
+
+Windows converts both streams to 16 kHz mono, so Laika needs no resampling code. Muting closes the
+device instead of ignoring its audio, so Windows should also stop showing the microphone as in use.
+
+### 12. Headphones are assumed
+
+There's no echo cancellation. **Revisit** if people use Laika with speakers. Windows has a built-in
+option to try first.
+
+## Data
+
+### 13. Transcripts and chats aren't saved
+
+Everything is in memory for the prototype. This covers Laika itself and Claude Code's session files.
+What a cloud server or Anthropic keeps is up to them.
+
+### 14. Settings are plain text
+
+The API key is stored unencrypted, to keep the prototype simple. **Revisit** before a public
+release. Windows Credential Manager is the obvious place.
+
+## Chat
+
+### 15. The chat runs the user's Claude Code
+
+Users can ask questions with a Claude subscription they already have, without an API key. Through
+WSL2, the first words of an answer usually arrive in 1–3 seconds.
+
+Calling a model API directly would be simpler, and is [planned](#planned) for later.
+
+The command is editable. By default it goes through WSL2 and a login shell, because Claude Code is
+installed outside the default path there.
+
+### 16. Laika never touches the Claude login
+
+Laika launches the unmodified program, and the user signs in to it themselves. Don't add a Claude
+login to Laika, read or store its tokens, or send one person's requests through another's plan.
+
+[Anthropic's terms](https://code.claude.com/docs/en/legal-and-compliance) rule those out. Being free
+and open source is no exemption. The terms also tell developers who build products to use API keys,
+so **ask Anthropic before publishing Laika with this feature**. This is our reading in December
+2026, not legal advice.
+
+### 17. One process per conversation
+
+A running process remembers the conversation, so follow-ups send only what changed in the
+transcript. That saves the user's plan in long meetings.
+
+A process can't change its model or forget anything. When that's needed, or after Stop, Laika starts
+a new one and sends it everything still relevant. This also means that Laika relies only on
+documented flags, with no special messages for stopping or switching.
+
+Clear starts over too, and leaves out earlier answers, because they quote the cleared meeting.
+
+### 18. The user's prompt is the system prompt
+
+- **It applies to the whole conversation**, unlike text added to the first message.
+- **It keeps instructions apart from the transcript**, which is untrusted.
+- **It replaces Claude Code's coding instructions.** Requests started at only about 900 tokens in a
+  test.
+
+Laika always adds its fixed note, so that any prompt works with the transcript format.
+
+### 19. Tools are off by default, and limited by flags
+
+Anything said on a call ends up in the prompt, so someone could try to give Claude orders. A prompt
+asking Claude not to use tools isn't a guarantee, so the limits are enforced by Claude Code's flags.
+Reading is limited to the files and folders that the user picked. "All tools" shows a warning.
+
+### 20. Answers show no links or images
+
+An answer may be shaped by what was said on a call. A link could lead somewhere harmful, and loading
+an image could send data out.
+
+## Planned
+
+1. **Antigravity CLI** as a second chat provider. In December 2026 its terms allowed running the
+   unmodified program behind another interface. We found no documented way to turn off its tools or
+   to stop it saving conversations.
+2. **An OpenAI-style chat API**, for API keys and local models. Much later.
+
+## Decided against
+
+- **Saved server profiles.** One server at a time is enough.
+- **Fable in the model list.** It needed extra usage credits on the plan we tested.
+- **An icon library.** The few icons are drawn in the code.
