@@ -201,7 +201,8 @@ There is one window with two states. The **bar** holds the mute buttons and a bu
 into the **panel**, where the same row stays at the bottom, and the transcript and chat appear above
 it. Settings take their place while open, in four tabs: Window, Speech, AI chat and About.
 
-- **The window never changes size.** It has room for the panel and 240 pixels above it. Everything
+- **The window never changes size**, even if it's higher than the screen. Windows would limit it, so
+  Laika sets the size in a way that skips the limit. It has room for the panel and 240 pixels above it. Everything
   around the bar or panel is cut off, so clicks there reach the apps below. Windows uses a window region, and Linux an input shape.
 - **Opening:** Rust moves the window so that the panel fits on the screen, and returns where the bar
   is now inside it. The UI draws the bar there, then animates it to full size.
@@ -257,3 +258,5 @@ Answers are rendered as Markdown without links or images.
   on Debian 13 with KDE Plasma on Wayland, not on GNOME or with plain PulseAudio.
 - File pickers opened from Settings aren't hidden from screen sharing.
 - The panel's size is fixed.
+- A few libraries don't ship their licence text, so About shows only the licence's name and a link.
+  `npm run licenses -- --verbose` lists them.

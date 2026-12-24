@@ -316,14 +316,16 @@ Laika's code can't cover the icon. We keep it in the repository anyway, knowing 
 
 ## Planned
 
-1. **Antigravity CLI** as a second chat provider. Its terms allow running the unmodified program
+1. **An interactive transcript**, where the user can select and highlight parts of what was said. What
+   highlighting should do is still open. The compact rows were chosen with this in mind.
+2. **Antigravity CLI** as a second chat provider. Its terms allow running the unmodified program
    behind another interface. See [Possible](#possible-not-decided) for what its docs offer.
-2. **A polished `.deb` package**, before sharing it:
+3. **A polished `.deb` package**, before sharing it:
    - declare the minimum `libc6`, so `apt` refuses systems that are too old
    - add a licence file, once a licence is chosen, and a maintainer with a name and email
    - add a long description and a changelog, and strip debug symbols
    - consider an `apt` repository, because there are no automatic updates
-3. **An OpenAI-style chat API**, for API keys and local models. Much later.
+4. **An OpenAI-style chat API**, for API keys and local models. Much later.
 
 ## Possible, not decided
 

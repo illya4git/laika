@@ -93,6 +93,10 @@ cargo xwin test -p laika --bins --no-run --target x86_64-pc-windows-msvc
 There are no automated UI tests. After changing the window, check by hand that the bar's buttons work
 while it's collapsed: hidden content has covered them before.
 
+To only type-check the Linux code on a PC without its libraries, put a fake `pkg-config` first on the
+path that answers `--modversion` with a high version. Use a separate `CARGO_TARGET_DIR`. This can't
+show whether the app runs.
+
 ## Try parts on their own
 
 These need a real speech-to-text server. Set `LAIKA_API_KEY` for the first two if it needs a key.
@@ -122,6 +126,11 @@ On Linux, run the last one with `cargo run -p laika --example listen -- …`. Fo
 - **Drive the window:** start the app with the environment variable
   `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222`, then connect with the Chrome
   DevTools Protocol from Windows.
+- **Fake the audio and chat there:** replace `window.fetch` in the page and answer `listen` and `ask`
+  yourself. Calls to Rust go through it. Intercepting requests with the protocol's Fetch domain missed
+  them. Make sure a harmless call is caught before you unmute anything.
+- **Test real clicks:** scripted `click()` calls also work on covered buttons. Compare with
+  `document.elementFromPoint`.
 - **UI only:** serve `app/dist` with `npx vite preview` and define `window.__TAURI_INTERNALS__` in
   the browser before the page loads, to stand in for the Rust side.
 - **No real audio:** point Laika at a small local server that returns fixed text.
@@ -136,6 +145,8 @@ agreement before doing that on their PC. Chat tests use their Claude plan.
 - **New settings need a default** in `settings.rs`, so existing files still load.
 - **Changing what Claude receives?** `FORMAT_NOTE` in `chat.rs` and `chat-message.ts` describe the
   same format, so change them together.
+- **The panel's size is in three places:** `overlay/mod.rs`, `tauri.conf.json` and, without the border
+  and bottom row, `App.tsx`. Change them together.
 - **File names must differ by more than case and extension.** On Windows, importing `./Transcript`
   could load `transcript.ts` instead of `Transcript.tsx`.
 - **App icon:** replace `app/src-tauri/app-icon.png`, run `npx tauri icon src-tauri/app-icon.png` from
