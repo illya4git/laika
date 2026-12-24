@@ -1,6 +1,9 @@
 //! Laika's transcription logic, usable without an app window. Nothing here may
 //! depend on Tauri or Windows, so it can be tested directly in WSL2.
 
+mod agreement;
+pub mod live;
+mod phrases;
 pub mod stt;
 
 use serde::{Deserialize, Serialize};
