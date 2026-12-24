@@ -4,6 +4,15 @@ AI meeting assistant. The current goal is a prototype that shows live transcript
 microphone ("Me") and system audio ("Others"). It targets Windows and can be built from
 Windows or WSL2.
 
+## Use
+
+Laika is a client: it needs a speech-to-text server with an OpenAI-style
+`/audio/transcriptions` endpoint, local or cloud. Set its URL, model and API key under Settings,
+then press Start. Wear headphones, or your microphone will also pick up the other people.
+
+Transcripts are kept in memory only. Settings, including the API key, are stored unencrypted in
+`%APPDATA%\app.laika.desktop\settings.json`.
+
 ## Layout
 
 - `core`: transcription logic in Rust, usable without an app window
@@ -47,4 +56,7 @@ Use a separate clone on a Windows drive, because `node_modules` can't be shared 
 
 ## Test
 
-`cargo test` runs the core tests. `npm run typecheck` checks the UI.
+- `cargo test` runs the core tests, and `npm run typecheck` checks the UI.
+- `cargo run --example live` plays WAV files through the live engine against a real server.
+- `cargo xwin build -p laika --example listen --target x86_64-pc-windows-msvc` builds a Windows
+  console program that transcribes the real microphone and system audio.

@@ -1,0 +1,89 @@
+//! User settings, kept as plain JSON in the app's config folder.
+
+use std::{fs, io, path::Path};
+
+use laika_core::{
+    live::Mode,
+    stt::{Language, SttConfig},
+};
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Settings {
+    pub base_url: String,
+    pub model: String,
+    /// Stored unencrypted for now.
+    pub api_key: String,
+    pub language: Language,
+    pub mode: Mode,
+    pub refresh_ms: u64,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            base_url: "http://127.0.0.1:8000/v1".into(),
+            model: "istupakov/parakeet-tdt-0.6b-v3-onnx".into(),
+            api_key: String::new(),
+            language: Language::Ukrainian,
+            mode: Mode::WordByWord,
+            refresh_ms: 1000,
+        }
+    }
+}
+
+impl Settings {
+    pub fn stt(&self) -> SttConfig {
+        SttConfig {
+            base_url: self.base_url.clone(),
+            model: self.model.clone(),
+            api_key: self.api_key.clone(),
+        }
+    }
+
+    /// Defaults if the file doesn't exist yet.
+    pub fn load(path: &Path) -> io::Result<Self> {
+        match fs::read(path) {
+            Ok(bytes) => Ok(serde_json::from_slice(&bytes)?),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(Self::default()),
+            Err(e) => Err(e),
+        }
+    }
+
+    pub fn save(&self, path: &Path) -> io::Result<()> {
+        if let Some(folder) = path.parent() {
+            fs::create_dir_all(folder)?;
+        }
+        fs::write(path, serde_json::to_vec_pretty(self)?)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn missing_fields_fall_back_to_defaults() {
+        let settings: Settings = serde_json::from_str(r#"{"language":"en"}"#).unwrap();
+        assert_eq!(settings.language, Language::English);
+        assert_eq!(settings.model, Settings::default().model);
+    }
+
+    #[test]
+    fn uses_the_names_the_ui_expects() {
+        let json = serde_json::to_value(Settings::default()).unwrap();
+        for key in [
+            "baseUrl",
+            "model",
+            "apiKey",
+            "language",
+            "mode",
+            "refreshMs",
+        ] {
+            assert!(json.get(key).is_some(), "{key}");
+        }
+        assert_eq!(json["language"], "uk");
+        assert_eq!(json["mode"], "wordByWord");
+    }
+}
