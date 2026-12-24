@@ -23,7 +23,10 @@ export function SettingsDialog({ settings, onSave, onClose }: Props) {
         <label>
           URL
           <input type="url" required {...text("baseUrl")} />
-          <small>Any OpenAI-style address, including the version, such as https://api.openai.com/v1</small>
+          <small>
+            An OpenAI-style address such as https://api.openai.com/v1, or the full endpoint that Azure
+            shows.
+          </small>
         </label>
         <label>
           Model

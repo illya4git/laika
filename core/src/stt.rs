@@ -14,7 +14,8 @@ const REQUEST_TIMEOUT: Duration = Duration::from_secs(60);
 
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SttConfig {
-    /// Includes the version path, e.g. `https://api.openai.com/v1`.
+    /// Either a base such as `https://api.openai.com/v1`, or a full endpoint
+    /// ending in `/audio/transcriptions`, with any query, as Azure shows it.
     pub base_url: String,
     pub model: String,
     /// Empty for servers without authentication.
@@ -96,10 +97,7 @@ impl SttClient {
             form = form.text("language", code);
         }
 
-        let url = format!(
-            "{}/audio/transcriptions",
-            self.config.base_url.trim_end_matches('/')
-        );
+        let url = endpoint(&self.config.base_url);
         let mut request = self.http.post(url).multipart(form);
         if !self.config.api_key.is_empty() {
             request = request.bearer_auth(&self.config.api_key);
@@ -116,6 +114,17 @@ impl SttClient {
         }
         Ok(response.json::<Response>().await?.text.trim().to_owned())
     }
+}
+
+fn endpoint(url: &str) -> String {
+    const PATH: &str = "/audio/transcriptions";
+    let (base, query) = match url.split_once('?') {
+        Some((base, query)) => (base, format!("?{query}")),
+        None => (url, String::new()),
+    };
+    let base = base.trim_end_matches('/');
+    let base = base.strip_suffix(PATH).unwrap_or(base);
+    format!("{base}{PATH}{query}")
 }
 
 fn encode_wav(samples: &[i16]) -> Result<Vec<u8>, hound::Error> {
@@ -234,6 +243,17 @@ mod tests {
             error.to_string(),
             "the speech-to-text server returned 401: Incorrect API key"
         );
+    }
+
+    #[test]
+    fn accepts_base_addresses_and_full_endpoints() {
+        let openai = "https://api.openai.com/v1/audio/transcriptions";
+        assert_eq!(endpoint("https://api.openai.com/v1"), openai);
+        assert_eq!(endpoint("https://api.openai.com/v1/"), openai);
+        assert_eq!(endpoint(openai), openai);
+        let azure =
+            "https://x.openai.azure.com/openai/deployments/d/audio/transcriptions?api-version=1";
+        assert_eq!(endpoint(azure), azure);
     }
 
     #[test]
