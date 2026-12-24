@@ -188,6 +188,12 @@ The command is editable. On Windows it defaults to the native `claude`, which is
 for users. This replaced a default that went through WSL2. A command that starts with `wsl` still
 works, so older settings keep working.
 
+**npm installs on Windows aren't supported.** npm puts a script, `claude.cmd`, on the path instead of
+a program. In a test, `cmd` dropped everything after the first line of the prompt without an error,
+including the option that turns tools off. PowerShell tried to run the prompt as code. Stop also left
+the program running in both. So Laika starts programs directly on Windows and refuses batch files.
+**Revisit** if people ask for it: npm's package contains a real `claude.exe` that Laika could look up.
+
 On Linux it goes through a login shell, because Claude Code is often installed outside the path that
 apps started from the menu get.
 
@@ -237,7 +243,12 @@ an image could send data out.
 1. **Antigravity CLI** as a second chat provider. In December 2026 its terms allowed running the
    unmodified program behind another interface. We found no documented way to turn off its tools or
    to stop it saving conversations.
-2. **An OpenAI-style chat API**, for API keys and local models. Much later.
+2. **A polished `.deb` package**, before sharing it:
+   - declare the minimum `libc6`, so `apt` refuses systems that are too old
+   - add a licence file, once a licence is chosen, and a maintainer with a name and email
+   - add a long description and a changelog, and strip debug symbols
+   - consider an `apt` repository, because there are no automatic updates
+3. **An OpenAI-style chat API**, for API keys and local models. Much later.
 
 ## Decided against
 

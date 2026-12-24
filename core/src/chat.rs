@@ -4,6 +4,7 @@
 //! user and Claude Code, and no credentials pass through here.
 
 use std::{
+    io,
     path::PathBuf,
     process::Stdio,
     sync::{Arc, Mutex},
@@ -87,7 +88,7 @@ pub async fn check(config: &ChatConfig) -> Result<Account, ChatError> {
     let output = timeout(CHECK_TIMEOUT, output)
         .await
         .map_err(|_| ChatError::Timeout)?
-        .map_err(|e| ChatError::Start(program, e))?;
+        .map_err(|e| start_error(program, e))?;
     let status: Value = serde_json::from_slice(&output.stdout).map_err(|_| {
         let text = [output.stderr, output.stdout].concat();
         let text = String::from_utf8_lossy(&text).replace('\0', "");
@@ -113,8 +114,20 @@ pub async fn check(config: &ChatConfig) -> Result<Account, ChatError> {
 pub enum ChatError {
     #[error("the Claude Code command is empty")]
     NoCommand,
+    #[error(
+        "can't find `{0}`. Install Claude Code, or enter its full path in Settings. On Windows, \
+         use the native installer, because the npm version doesn't work with Laika"
+    )]
+    NotFound(String),
+    /// Batch files can't safely receive a prompt with line breaks. Through a
+    /// shell, they would silently drop it and the options that limit tools.
+    #[error(
+        "`{0}` is a script, which Laika can't use. Install Claude Code with the native Windows \
+         installer instead of npm"
+    )]
+    Script(String),
     #[error("can't start Claude Code with `{0}`: {1}")]
-    Start(String, std::io::Error),
+    Start(String, io::Error),
     #[error("the command works, but Claude Code isn't signed in. Run `claude auth login`")]
     SignedOut,
     #[error("Claude Code took too long to answer")]
@@ -143,7 +156,7 @@ impl Chat {
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
-        let mut child = command.spawn().map_err(|e| ChatError::Start(program, e))?;
+        let mut child = command.spawn().map_err(|e| start_error(program, e))?;
 
         let errors = Arc::new(Mutex::new(String::new()));
         let mut stderr = child.stderr.take().expect("stderr is piped");
@@ -219,10 +232,21 @@ impl Chat {
     }
 }
 
+fn start_error(program: String, error: io::Error) -> ChatError {
+    match error.kind() {
+        io::ErrorKind::NotFound => ChatError::NotFound(program),
+        _ => ChatError::Start(program, error),
+    }
+}
+
 /// The user's command, ready for more arguments, and the name of its program.
 fn base_command(config: &ChatConfig) -> Result<(String, Command), ChatError> {
     let mut parts = split_command(&config.command).into_iter();
     let program = parts.next().ok_or(ChatError::NoCommand)?;
+    let lower = program.to_ascii_lowercase();
+    if lower.ends_with(".cmd") || lower.ends_with(".bat") {
+        return Err(ChatError::Script(program));
+    }
     let mut command = Command::new(&program);
     command
         .args(parts)
@@ -517,6 +541,14 @@ mod tests {
         let runtime = tokio::runtime::Runtime::new().unwrap();
         let _guard = runtime.enter();
         let error = Chat::start(&config("no-such-program")).err().unwrap();
-        assert!(error.to_string().contains("no-such-program"));
+        assert!(matches!(error, ChatError::NotFound(p) if p == "no-such-program"));
+    }
+
+    #[test]
+    fn refuses_batch_files() {
+        for command in [r#""C:\npm folder\claude.CMD""#, "claude.bat"] {
+            let error = Chat::start(&config(command)).err().unwrap();
+            assert!(matches!(error, ChatError::Script(_)), "{command}");
+        }
     }
 }

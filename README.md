@@ -13,7 +13,8 @@ It's an early prototype.
 - **Headphones.** Without them, your microphone also picks up the other people.
 - **A speech-to-text server** with an OpenAI-style `/audio/transcriptions` endpoint, local or
   cloud. Laika is only a client and doesn't include one.
-- **[Claude Code](https://code.claude.com)**, signed in, if you want the AI chat.
+- **[Claude Code](https://code.claude.com)**, signed in, if you want the AI chat. On Windows, use the
+  native installer: the npm version doesn't work with Laika.
 
 There are no downloads yet, so you [build Laika yourself](docs/development.md). On Debian, that gives
 you a `.deb` package to install.
@@ -24,8 +25,13 @@ you a `.deb` package to install.
    such as `https://api.openai.com/v1`, or the full endpoint that Azure shows.
 2. If the model always detects the language itself, as Parakeet does, tick **Model detects the
    language itself**.
-3. For the chat, press **Test Claude Code**. If Claude Code isn't found, enter its
-   full path as the command.
+3. For the chat, press **Test Claude Code**. If Claude Code isn't found, enter its full path as the
+   command. If it's installed in WSL2 instead of Windows, use this command:
+
+   ```text
+   wsl.exe -e bash -lc 'exec claude "$@"' claude
+   ```
+
 4. Press **Start**.
 
 The microphone and speaker buttons mute each side. A muted side isn't captured or sent.
