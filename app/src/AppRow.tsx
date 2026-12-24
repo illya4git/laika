@@ -10,7 +10,6 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
-import icon from "../src-tauri/icons/128x128.png";
 import { drag, type Speaker } from "./api";
 import { IconButton } from "./ui";
 
@@ -72,9 +71,8 @@ export function AppRow(props: Props) {
       >
         <span
           aria-hidden
-          className={`flex shrink-0 items-center gap-2 font-semibold transition-[opacity,scale] ease-out ${open ? "scale-100 opacity-100 delay-75 duration-200" : "scale-50 opacity-0 duration-100"}`}
+          className={`shrink-0 font-semibold text-dim transition-[opacity,scale] ease-out ${open ? "scale-100 opacity-100 delay-75 duration-200" : "scale-50 opacity-0 duration-100"}`}
         >
-          <img src={icon} alt="" draggable={false} className="size-7" />
           Laika
         </span>
       </span>
