@@ -2,6 +2,11 @@ import type { PhraseEvent } from "./api";
 
 export type Line = PhraseEvent & { key: string; session: number };
 
+export function clock(ms: number) {
+  const seconds = Math.floor(ms / 1000);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
 /** Adds or replaces a phrase, keeping lines in the order they were spoken. */
 export function applyPhrase(lines: Line[], session: number, event: PhraseEvent): Line[] {
   const key = `${session}-${event.speaker}-${event.phrase}`;

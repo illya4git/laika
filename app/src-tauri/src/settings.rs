@@ -1,8 +1,12 @@
 //! User settings, kept as plain JSON in the app's config folder.
 
-use std::{fs, io, path::Path};
+use std::{
+    fs, io,
+    path::{Path, PathBuf},
+};
 
 use laika_core::{
+    chat::Tools,
     live::Mode,
     stt::{Language, SttConfig},
 };
@@ -20,6 +24,33 @@ pub struct Settings {
     pub detects_language: bool,
     pub mode: Mode,
     pub refresh_ms: u64,
+    pub chat: ChatSettings,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ChatSettings {
+    pub command: String,
+    pub model: String,
+    pub prompt: String,
+    pub tools: Tools,
+    pub context: Vec<PathBuf>,
+}
+
+impl Default for ChatSettings {
+    fn default() -> Self {
+        Self {
+            // A login shell, because Claude Code installs outside the default path.
+            command: r#"wsl.exe -e bash -lc 'exec claude "$@"' claude"#.into(),
+            model: "sonnet".into(),
+            prompt: "You are Laika, a meeting assistant. Answer questions about the meeting \
+                     briefly, in the language of the question. If the transcript doesn't \
+                     contain the answer, say so."
+                .into(),
+            tools: Tools::None,
+            context: Vec::new(),
+        }
+    }
 }
 
 impl Default for Settings {
@@ -32,6 +63,7 @@ impl Default for Settings {
             detects_language: false,
             mode: Mode::WordByWord,
             refresh_ms: 1000,
+            chat: ChatSettings::default(),
         }
     }
 }
@@ -84,10 +116,12 @@ mod tests {
             "detectsLanguage",
             "mode",
             "refreshMs",
+            "chat",
         ] {
             assert!(json.get(key).is_some(), "{key}");
         }
         assert_eq!(json["language"], "uk");
         assert_eq!(json["mode"], "wordByWord");
+        assert_eq!(json["chat"]["tools"], "none");
     }
 }

@@ -13,7 +13,20 @@ export type Settings = {
   detectsLanguage: boolean;
   mode: Mode;
   refreshMs: number;
+  chat: ChatSettings;
 };
+
+export type Tools = "none" | "readFiles" | "all";
+
+export type ChatSettings = {
+  command: string;
+  model: string;
+  prompt: string;
+  tools: Tools;
+  context: string[];
+};
+
+export type ChatEvent = { type: "text"; text: string } | { type: "tool"; name: string };
 
 export type PhraseEvent = {
   type: "phrase";
@@ -37,5 +50,19 @@ export function start(settings: Settings, onEvent: (event: PhraseEvent | ErrorEv
   events.onmessage = onEvent;
   return invoke<void>("start", { settings, events });
 }
+
+/** Resolves when the answer is complete. After a failure, the next message must be fresh. */
+export function ask(
+  settings: ChatSettings,
+  message: string,
+  fresh: boolean,
+  onEvent: (event: ChatEvent) => void,
+) {
+  const events = new Channel<ChatEvent>();
+  events.onmessage = onEvent;
+  return invoke<void>("ask", { settings, message, fresh, events });
+}
+
+export const stopChat = () => invoke<void>("stop_chat");
 
 export const stop = () => invoke<void>("stop");

@@ -10,12 +10,24 @@ Laika is a client: it needs a speech-to-text server with an OpenAI-style
 `/audio/transcriptions` endpoint, local or cloud. Set its URL, model and API key under Settings,
 then press Start. Wear headphones, or your microphone will also pick up the other people.
 
-Transcripts are kept in memory only. Settings, including the API key, are stored unencrypted in
+### AI chat
+
+The chat runs the official [Claude Code](https://code.claude.com) in the background, using the
+account you're signed in to there. Laika never handles that login. Install Claude Code and sign in
+first. Laika looks for it in WSL2 by default; if yours is installed on Windows, change the command
+in Settings to `claude`.
+
+The transcript goes to Claude only when you ask a question. Claude has no tools unless you allow
+them in Settings, where you can also change the prompt and add context files.
+
+### Privacy
+
+Laika keeps transcripts and chats in memory only. Settings, including the API key, are stored unencrypted in
 `%APPDATA%\app.laika.desktop\settings.json`.
 
 ## Layout
 
-- `core`: transcription logic in Rust, usable without an app window
+- `core`: transcription and chat logic in Rust, usable without an app window
 - `app/src`: the React UI
 - `app/src-tauri`: the Tauri app around it
 - `scripts`: build and launch helpers for WSL2

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import * as api from "./api";
 import type { Language, Mode, Settings } from "./api";
+import { Chat } from "./Chat";
 import { SettingsDialog } from "./SettingsDialog";
 import { Transcript } from "./Transcript";
 import { applyPhrase, type Line } from "./lines";
@@ -104,7 +105,16 @@ export function App() {
           <button onClick={() => setError(undefined)}>Dismiss</button>
         </div>
       )}
-      <Transcript lines={lines} listening={status === "listening"} />
+      <main>
+        <Transcript lines={lines} listening={status === "listening"} />
+        {settings && (
+          <Chat
+            lines={lines}
+            settings={settings.chat}
+            onModel={(model) => update({ ...settings, chat: { ...settings.chat, model } })}
+          />
+        )}
+      </main>
       {editing && settings && (
         <SettingsDialog settings={settings} onSave={update} onClose={() => setEditing(false)} />
       )}

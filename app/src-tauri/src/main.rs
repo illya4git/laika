@@ -4,20 +4,27 @@
 mod audio;
 mod settings;
 
-use std::{path::PathBuf, sync::Mutex, time::Duration};
+use std::{fs, path::PathBuf, sync::Mutex, time::Duration};
 
 use laika_core::{
+    chat::{Chat, ChatConfig, ChatEvent},
     live::{self, Event, LiveConfig},
     stt::SttClient,
     Speaker,
 };
-use settings::Settings;
+use settings::{ChatSettings, Settings};
 use tauri::{async_runtime, ipc::Channel, AppHandle, Manager, State};
-use tokio::sync::mpsc::unbounded_channel;
+use tokio::sync::{mpsc::unbounded_channel, Mutex as AsyncMutex, Notify};
 
 /// The running captures. Dropping them ends the session.
 #[derive(Default)]
 struct Session(Mutex<Vec<audio::Capture>>);
+
+#[derive(Default)]
+struct ChatState {
+    chat: AsyncMutex<Option<Chat>>,
+    stop: Notify,
+}
 
 fn settings_path(app: &AppHandle) -> Result<PathBuf, String> {
     let folder = app.path().app_config_dir().map_err(|e| e.to_string())?;
@@ -83,14 +90,65 @@ fn stop(session: State<Session>) {
     session.0.lock().unwrap().clear();
 }
 
+/// Sends a chat message, returning when the answer is complete.
+///
+/// `fresh` starts a new conversation. After a failure or `stop_chat` the old
+/// one is gone, so the next message has to be fresh.
+#[tauri::command]
+async fn ask(
+    app: AppHandle,
+    state: State<'_, ChatState>,
+    settings: ChatSettings,
+    message: String,
+    fresh: bool,
+    events: Channel<ChatEvent>,
+) -> Result<(), String> {
+    let mut slot = state.chat.lock().await;
+    if fresh {
+        *slot = None;
+        let folder = app.path().app_local_data_dir().map_err(|e| e.to_string())?;
+        let folder = folder.join("chat");
+        fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
+        let config = ChatConfig {
+            command: settings.command,
+            model: settings.model,
+            prompt: settings.prompt,
+            tools: settings.tools,
+            context: settings.context,
+            folder,
+        };
+        *slot = Some(Chat::start(&config).map_err(|e| e.to_string())?);
+    }
+    let chat = slot.as_mut().ok_or("this chat has ended")?;
+    let result = tokio::select! {
+        result = chat.ask(&message, |event| { let _ = events.send(event); }) => {
+            result.map_err(|e| e.to_string())
+        }
+        () = state.stop.notified() => Err("stopped".into()),
+    };
+    if result.is_err() {
+        *slot = None;
+    }
+    result
+}
+
+#[tauri::command]
+fn stop_chat(state: State<ChatState>) {
+    state.stop.notify_waiters();
+}
+
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .manage(Session::default())
+        .manage(ChatState::default())
         .invoke_handler(tauri::generate_handler![
             load_settings,
             save_settings,
             start,
-            stop
+            stop,
+            ask,
+            stop_chat
         ])
         .run(tauri::generate_context!())
         .expect("failed to start Laika");

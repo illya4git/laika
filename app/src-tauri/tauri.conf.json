@@ -9,7 +9,7 @@
     "frontendDist": "../dist"
   },
   "app": {
-    "windows": [{ "title": "Laika", "width": 900, "height": 700, "minWidth": 480, "minHeight": 400 }],
+    "windows": [{ "title": "Laika", "width": 1160, "height": 760, "minWidth": 480, "minHeight": 400 }],
     "security": {
       "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost"
     }

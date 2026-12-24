@@ -49,7 +49,8 @@ header label {
 
 button,
 select,
-input {
+input,
+textarea {
   font: inherit;
   color: var(--text);
   background: var(--surface);
@@ -107,8 +108,14 @@ button:hover:enabled {
   text-transform: uppercase;
 }
 
-.transcript {
+main {
   flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(320px, 42%);
+}
+
+.transcript {
   min-height: 0;
   overflow-y: auto;
   display: flex;
@@ -176,9 +183,52 @@ dialog::backdrop {
   background: rgb(0 0 0 / 45%);
 }
 
-dialog h2 {
+dialog h1 {
   margin: 0 0 14px;
-  font-size: 18px;
+  font-size: 20px;
+}
+
+dialog h2 {
+  margin: 22px 0 12px;
+  font-size: 16px;
+}
+
+dialog textarea {
+  resize: vertical;
+}
+
+.warning {
+  color: light-dark(#8c1d18, #ffb4ab);
+}
+
+.context {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.context ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.context li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 0;
+}
+
+.context li span {
+  overflow-wrap: anywhere;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 dialog label {
@@ -204,4 +254,78 @@ dialog small {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+}
+
+.chat {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--border);
+}
+
+.messages {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+}
+
+.question {
+  align-self: flex-end;
+  max-width: 85%;
+  padding: 7px 12px;
+  border-radius: 12px;
+  background: var(--mine);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.answer {
+  overflow-wrap: anywhere;
+}
+
+.answer > :first-child {
+  margin-top: 0;
+}
+
+.answer > :last-child {
+  margin-bottom: 0;
+}
+
+.answer pre {
+  overflow-x: auto;
+}
+
+.answer .status {
+  color: var(--muted);
+}
+
+.answer .failed {
+  color: light-dark(#8c1d18, #ffb4ab);
+}
+
+.ask {
+  display: grid;
+  gap: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+}
+
+.ask textarea {
+  resize: none;
+  padding: 8px 10px;
+}
+
+@media (max-width: 760px) {
+  main {
+    grid-template: minmax(0, 1fr) minmax(0, 1fr) / minmax(0, 1fr);
+  }
+
+  .chat {
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
 }
