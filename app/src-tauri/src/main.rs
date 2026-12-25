@@ -5,7 +5,7 @@ mod audio;
 mod overlay;
 mod settings;
 
-use std::{fs, path::PathBuf, sync::Mutex, time::Duration};
+use std::{borrow::Cow, fs, path::PathBuf, sync::Mutex, time::Duration};
 
 use laika_core::{
     chat::{self, Account, Chat, ChatConfig, ChatEvent, Provider},
@@ -14,8 +14,13 @@ use laika_core::{
     stt::SttClient,
     Speaker,
 };
+use percent_encoding::percent_decode_str;
 use settings::{ChatSettings, Settings};
-use tauri::{async_runtime, ipc::Channel, AppHandle, Manager, RunEvent, State};
+use tauri::{
+    async_runtime,
+    ipc::{Channel, InvokeBody, Request},
+    AppHandle, Manager, RunEvent, State,
+};
 use tokio::sync::{mpsc::unbounded_channel, Mutex as AsyncMutex, Notify};
 
 /// What's being captured now. Dropping a capture ends its stream.
@@ -134,6 +139,34 @@ fn remove_file(files: State<Mutex<Files>>, name: String) -> Result<Vec<File>, St
     Ok(files.list().to_vec())
 }
 
+/// Saves a file for one question, and returns its path inside the AI's folder.
+/// The body is the file's contents, and the `name` header its encoded name.
+#[tauri::command(async)]
+fn attach(files: State<Mutex<Files>>, request: Request) -> Result<String, String> {
+    let name = request.headers().get("name").map(|n| n.as_bytes());
+    let name = std::str::from_utf8(name.unwrap_or_default()).map_err(|e| e.to_string())?;
+    let name = percent_decode_str(name).decode_utf8_lossy();
+    let contents = match request.body() {
+        InvokeBody::Raw(contents) => Cow::Borrowed(contents),
+        // Tauri falls back to this if its faster way of sending bytes fails.
+        InvokeBody::Json(contents) => {
+            Cow::Owned(serde_json::from_value(contents.clone()).map_err(|e| e.to_string())?)
+        }
+    };
+    let mut files = files.lock().unwrap();
+    files
+        .attach(&name, &contents)
+        .map_err(|e| format!("can't attach {name}: {e}"))
+}
+
+#[tauri::command(async)]
+fn detach(files: State<Mutex<Files>>, path: String) -> Result<(), String> {
+    let mut files = files.lock().unwrap();
+    files
+        .detach(&path)
+        .map_err(|e| format!("can't remove {path}: {e}"))
+}
+
 #[tauri::command(async)]
 fn list_files(files: State<Mutex<Files>>) -> Vec<File> {
     files.lock().unwrap().list().to_vec()
@@ -207,6 +240,8 @@ fn main() {
             add_file,
             remove_file,
             list_files,
+            attach,
+            detach,
             overlay::place,
             overlay::expand,
             overlay::set_extra,

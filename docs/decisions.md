@@ -290,6 +290,20 @@ before. Laika copies them into a folder of its own, and the AI runs in it.
   the same ones. **Revisit** if people keep adding the same files.
 - **Removing a file starts a new process**, because a running one can't forget what it read.
 
+### 31. Attachments belong to a question, context to the session
+
+A screenshot or document often matters for one question only, so it can be pasted or picked right in the
+chat. Files for the whole session stay in a separate pane, now called Context.
+
+- **The AI opens attachments itself**, like context files. Sending pictures inside the message would
+  save a step, but each program would need its own format.
+- **Clear removes attachments but not context**, because they're part of the chat.
+- **The picker is the web view's**, unlike the one for context. It gives the same file objects as the
+  clipboard, so both share one path, with thumbnails.
+- **Text wins when pasting.** Word and Excel also put a picture of the copied text on the clipboard.
+- **No drag and drop.** Dragging files across a shared screen doesn't suit a hidden window.
+- **Laika warns before every file picker** while it's hidden from capture, because the picker isn't.
+
 ## Window
 
 ### 23. One overlay window with two states

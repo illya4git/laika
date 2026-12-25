@@ -91,6 +91,11 @@ export const listFiles = () => invoke<ContextFile[]>("list_files");
 export const addFile = (path: string) => invoke<ContextFile[]>("add_file", { path });
 export const removeFile = (name: string) => invoke<ContextFile[]>("remove_file", { name });
 
+/** Saves a file for one question. Returns its path inside the AI's folder. */
+export const attach = (name: string, contents: ArrayBuffer) =>
+  invoke<string>("attach", contents, { headers: { name: encodeURIComponent(name) } });
+export const detach = (path: string) => invoke<void>("detach", { path });
+
 export type Account = { email: string | null; plan: string | null; expiresAt: string | null };
 
 /** Tries the command, the login and the model. Uses a little of the user's plan. */

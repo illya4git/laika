@@ -3,6 +3,7 @@ import * as api from "./api";
 import type { ChatSettings, ContextFile } from "./api";
 import { buildMessage, nothingSent, type Message, type Sent } from "./chat-message";
 import type { Line } from "./lines";
+import { discard, type Attachment } from "./useAttachments";
 
 /** Holds the conversation with the AI. */
 export function useChat() {
@@ -10,10 +11,12 @@ export function useChat() {
   const ids = useRef(0);
   // The running conversation: what it was started with and what it has seen.
   const live = useRef<{ key: string; sent: Sent }>(undefined);
+  const attached = useRef<{ epoch: number; attachments: Attachment[] }[]>([]);
 
   /** `lines` and `earlier` are what's still visible since `shownFrom`. */
   async function ask(
     question: string,
+    attachments: Attachment[],
     settings: ChatSettings,
     lines: Line[],
     files: ContextFile[],
@@ -29,6 +32,7 @@ export function useChat() {
     const fresh = live.current?.key !== key || removed;
     const { text, sent } = buildMessage(
       question,
+      attachments,
       lines,
       files,
       earlier,
@@ -38,7 +42,8 @@ export function useChat() {
     const id = ++ids.current;
     const change = (next: (message: Message) => Partial<Message>) =>
       setMessages((old) => old.map((m) => (m.id === id ? { ...m, ...next(m) } : m)));
-    setMessages((old) => [...old, { id, question, epoch, answer: "", state: "running" }]);
+    setMessages((old) => [...old, { id, question, attachments, epoch, answer: "", state: "running" }]);
+    if (attachments.length) attached.current.push({ epoch, attachments });
     try {
       await api.ask(settings, text, fresh, (event) =>
         change((m) =>
@@ -60,11 +65,12 @@ export function useChat() {
     }
   }
 
-  /** Drops everything from before `epoch`. */
-  const forget = useCallback(
-    (epoch: number) => setMessages((old) => old.filter((m) => m.epoch >= epoch)),
-    [],
-  );
+  /** Drops everything from before `epoch`, with the copies of its attachments. */
+  const forget = useCallback((epoch: number) => {
+    setMessages((old) => old.filter((m) => m.epoch >= epoch));
+    for (const a of attached.current) if (a.epoch < epoch) discard(a.attachments);
+    attached.current = attached.current.filter((a) => a.epoch >= epoch);
+  }, []);
 
   return { messages, ask, forget };
 }

@@ -15,22 +15,22 @@ type Props = {
 };
 
 /** Opens above the question field. */
-export function FilesPane({ id, files, adding, provider, onAdd, onRemove, onClose }: Props) {
+export function ContextPane({ id, files, adding, provider, onAdd, onRemove, onClose }: Props) {
   return (
     <section
       id={id}
-      aria-label="Files for the AI"
+      aria-label="Context"
       className="mx-2.5 mb-2 flex max-h-56 shrink-0 flex-col overflow-hidden rounded-xl border border-line bg-menu"
       onKeyDown={(e) => e.key === "Escape" && onClose()}
     >
       <div className="flex shrink-0 items-center gap-2 border-b border-line bg-white/5 pr-1 pl-3">
-        <h2 className="flex-1 font-semibold">Files for the AI</h2>
-        <IconButton icon={ChevronDown} label="Close the files" onClick={onClose} />
+        <h2 className="flex-1 font-semibold">Context</h2>
+        <IconButton icon={ChevronDown} label="Close the context" onClick={onClose} />
       </div>
       {files.length === 0 ? (
         <p className="px-3 pt-2.5 text-dim">
           Add documents that help answer your questions. {providers[provider].name} gets copies, which
-          are deleted when Laika quits.
+          stay after Clear and are deleted when Laika quits.
         </p>
       ) : (
         <ul className="min-h-0 overflow-y-auto py-1 pr-1 pl-3" aria-label="Added files">

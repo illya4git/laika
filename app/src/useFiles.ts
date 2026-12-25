@@ -22,7 +22,7 @@ export function useFiles(onError: (message: string) => void) {
 
   const pick = useCallback(async () => {
     try {
-      const picked = await open({ multiple: true, title: "Add files for the AI" });
+      const picked = await open({ multiple: true, title: "Add context files" });
       setAdding(true);
       if (picked) await each(picked, api.addFile);
     } catch (e) {

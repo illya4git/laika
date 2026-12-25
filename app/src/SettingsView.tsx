@@ -4,10 +4,9 @@ import { About } from "./About";
 import type { ChatSettings, Language, Mode, Provider, Settings } from "./api";
 import { CheckChat } from "./CheckChat";
 import { HotkeyField } from "./HotkeyField";
+import { windows } from "./platform";
 import { providerOptions, providers } from "./providers";
 import { button, primaryButton, Select } from "./ui";
-
-const windows = navigator.userAgent.includes("Windows");
 
 const languages = [
   ["auto", "Detected by the model"],

@@ -11,6 +11,9 @@ use std::{
 
 use serde::Serialize;
 
+/// The subfolder for files that belong to one question.
+const ATTACHMENTS: &str = "attachments";
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct File {
@@ -25,6 +28,8 @@ pub struct File {
 pub struct Files {
     folder: PathBuf,
     files: Vec<File>,
+    /// Paths inside the folder.
+    attachments: Vec<String>,
     copies: u64,
 }
 
@@ -35,9 +40,12 @@ impl Files {
         let mut files = Self {
             folder,
             files: Vec::new(),
+            attachments: Vec::new(),
             copies: 0,
         };
         files.clear()?;
+        // Made now, so that an added file can't take its name.
+        fs::create_dir(files.folder.join(ATTACHMENTS))?;
         Ok(files)
     }
 
@@ -60,7 +68,7 @@ impl Files {
         let known = self.files.iter().position(|f| f.source == source);
         let name = match known {
             Some(i) => self.files[i].name.clone(),
-            None => self.free_name(source),
+            None => free_name(&self.folder, source),
         };
         let copy = self.folder.join(&name);
         // Copying onto a read-only file would fail.
@@ -95,9 +103,40 @@ impl Files {
         Ok(())
     }
 
+    /// Saves a file that belongs to a question. Returns its path inside the
+    /// folder, such as `attachments/image.png`.
+    pub fn attach(&mut self, name: &str, contents: &[u8]) -> io::Result<String> {
+        // Only the last part, so that no name can lead out of the folder.
+        let name = Path::new(name)
+            .file_name()
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "it has no name"))?;
+        let folder = self.folder.join(ATTACHMENTS);
+        fs::create_dir_all(&folder)?;
+        let name = free_name(&folder, Path::new(name));
+        let copy = folder.join(&name);
+        if let Err(e) = fs::write(&copy, contents) {
+            let _ = fs::remove_file(&copy);
+            return Err(e);
+        }
+        let path = format!("{ATTACHMENTS}/{name}");
+        self.attachments.push(path.clone());
+        Ok(path)
+    }
+
+    /// Only removes files that were attached, whatever the path says.
+    pub fn detach(&mut self, path: &str) -> io::Result<()> {
+        let Some(i) = self.attachments.iter().position(|a| a == path) else {
+            return Ok(());
+        };
+        remove_if_there(&self.folder.join(path))?;
+        self.attachments.remove(i);
+        Ok(())
+    }
+
     /// Empties the folder, including anything that the AI left there.
     pub fn clear(&mut self) -> io::Result<()> {
         self.files.clear();
+        self.attachments.clear();
         // The folder itself stays, because a program may still be running in it.
         for entry in fs::read_dir(&self.folder)? {
             let entry = entry?;
@@ -109,24 +148,24 @@ impl Files {
         }
         Ok(())
     }
+}
 
-    /// `notes.txt`, or `notes (2).txt` if another file has that name.
-    fn free_name(&self, source: &Path) -> String {
-        let text = |part: Option<&OsStr>| part.unwrap_or_default().to_string_lossy().into_owned();
-        let name = text(source.file_name());
-        let stem = text(source.file_stem());
-        let extension = source
-            .extension()
-            .map(|e| format!(".{}", e.to_string_lossy()));
-        let extension = extension.unwrap_or_default();
-        let mut free = name;
-        let mut number = 1;
-        while self.folder.join(&free).exists() {
-            number += 1;
-            free = format!("{stem} ({number}){extension}");
-        }
-        free
+/// `notes.txt`, or `notes (2).txt` if another file has that name.
+fn free_name(folder: &Path, source: &Path) -> String {
+    let text = |part: Option<&OsStr>| part.unwrap_or_default().to_string_lossy().into_owned();
+    let name = text(source.file_name());
+    let stem = text(source.file_stem());
+    let extension = source
+        .extension()
+        .map(|e| format!(".{}", e.to_string_lossy()));
+    let extension = extension.unwrap_or_default();
+    let mut free = name;
+    let mut number = 1;
+    while folder.join(&free).exists() {
+        number += 1;
+        free = format!("{stem} ({number}){extension}");
     }
+    free
 }
 
 fn remove_if_there(path: &Path) -> io::Result<()> {
@@ -240,6 +279,47 @@ mod tests {
 
         t.original("copies/old.txt", "from last time");
         let files = Files::new(t.files.folder().into()).unwrap();
-        assert_eq!(fs::read_dir(files.folder()).unwrap().count(), 0);
+        assert!(!files.folder().join("old.txt").exists());
+    }
+
+    #[test]
+    fn keeps_attachments_apart_from_added_files() {
+        let mut t = Test::new("attach");
+        let file = t.original("image.png", "added");
+        t.files.add(&file).unwrap();
+        assert_eq!(
+            t.files.attach("image.png", b"one").unwrap(),
+            "attachments/image.png"
+        );
+        let second = t.files.attach("image.png", b"two").unwrap();
+        assert_eq!(second, "attachments/image (2).png");
+        assert_eq!(t.names(), ["image.png"]);
+        assert_eq!(t.copy("image.png"), "added");
+        assert_eq!(t.copy(&second), "two");
+
+        t.files.detach(&second).unwrap();
+        assert!(!t.files.folder().join(&second).exists());
+        assert_eq!(t.copy("attachments/image.png"), "one");
+
+        // An added file can't take the folder's name.
+        let file = t.original("attachments", "a file");
+        t.files.add(&file).unwrap();
+        assert_eq!(t.names(), ["image.png", "attachments (2)"]);
+    }
+
+    #[test]
+    fn attachments_stay_in_their_folder() {
+        let mut t = Test::new("inside");
+        let file = t.original("a.txt", "a");
+        t.files.add(&file).unwrap();
+        assert_eq!(
+            t.files.attach("../../a.txt", b"b").unwrap(),
+            "attachments/a.txt"
+        );
+        assert!(t.files.attach("..", b"b").is_err());
+        t.files.detach("a.txt").unwrap();
+        t.files.detach("attachments/../a.txt").unwrap();
+        assert_eq!(t.copy("a.txt"), "a");
+        assert_eq!(fs::read_to_string(file).unwrap(), "a");
     }
 }

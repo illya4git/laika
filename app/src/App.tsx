@@ -3,6 +3,7 @@ import * as api from "./api";
 import type { Settings, Speaker } from "./api";
 import { AppRow } from "./AppRow";
 import { Chat } from "./Chat";
+import { windows } from "./platform";
 import { SettingsView } from "./SettingsView";
 import { Transcript } from "./Transcript";
 import { button, primaryButton } from "./ui";
@@ -35,6 +36,8 @@ export function App() {
   const [editing, setEditing] = useState(false);
   const [opacity, setOpacity] = useState<number>();
   const [quitting, setQuitting] = useState(false);
+  // Opens a file picker, once the user has seen that others may see it.
+  const [picking, setPicking] = useState<() => void>();
   // The transcript's share of the panel, in percent.
   const [share, setShare] = useState(28);
   const rows = useRef<HTMLDivElement>(null);
@@ -126,6 +129,12 @@ export function App() {
     for (const speaker of speakers) if (settings && on[speaker]) listen(settings, speaker, next);
   }
 
+  /** Pickers are the system's own windows, which Laika can't hide. */
+  function pick(open: () => void) {
+    if (windows && settings?.hideFromCapture) setPicking(() => open);
+    else open();
+  }
+
   function closeSettings() {
     setEditing(false);
     setOpacity(undefined);
@@ -165,6 +174,26 @@ export function App() {
               </button>
               <button type="button" className={primaryButton} onClick={() => report(api.quit())}>
                 Quit
+              </button>
+            </Notice>
+          )}
+          {picking && (
+            <Notice alert>
+              <span className="flex-1">
+                Others can see the file window if you're sharing your screen.
+              </span>
+              <button type="button" className={button} onClick={() => setPicking(undefined)}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className={primaryButton}
+                onClick={() => {
+                  setPicking(undefined);
+                  picking();
+                }}
+              >
+                Open anyway
               </button>
             </Notice>
           )}
@@ -230,9 +259,10 @@ export function App() {
                 files={context.files}
                 addingFiles={context.adding}
                 visible={open && !editing}
-                onAsk={(question) =>
+                onAsk={(question, attachments) =>
                   chat.ask(
                     question,
+                    attachments,
                     settings.chat,
                     lines,
                     context.files,
@@ -241,7 +271,9 @@ export function App() {
                     epoch.shownFrom,
                   )
                 }
-                onAddFiles={context.pick}
+                onPick={pick}
+                onError={setError}
+                onAddFiles={() => pick(context.pick)}
                 onRemoveFiles={context.remove}
                 onChange={(change) => save({ ...settings, chat: { ...settings.chat, ...change } })}
               />

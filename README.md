@@ -54,9 +54,10 @@ Laika isn't in the taskbar or tray. To quit, use the power button in the panel.
 - **Settings**, including the API key, are stored unencrypted in `settings.json`, in
   `%APPDATA%\app.laika.desktop` on Windows and `~/.config/app.laika.desktop` on Linux.
 - **Screen sharing:** on Windows, Laika is hidden from screenshots and shared screens, unless you turn
-  that off. **On Linux, others can see it.**
-- **Files** that you add with the paperclip are copied for the AI. The copies are deleted when Laika
-  quits. The AI can't read other files or run commands, unless you allow all tools in Settings.
+  that off. The window for choosing files can't be hidden, so Laika warns you before opening it.
+  **On Linux, others can see everything.**
+- **Files** that you attach to a question, or add under Context, are copied for the AI. Copies of
+  attachments are deleted after Clear, and all others when Laika quits. The AI can't read other files or run commands, unless you allow all tools in Settings.
 
 ## Documentation
 

@@ -1,9 +1,12 @@
 import type { ContextFile } from "./api";
 import type { Line } from "./lines";
+import type { Attachment } from "./useAttachments";
 
 export type Message = {
   id: number;
+  /** Can be empty if there are attachments. */
   question: string;
+  attachments: Attachment[];
   /** Goes up with each Clear, which hides everything older. */
   epoch: number;
   answer: string;
@@ -22,6 +25,13 @@ const textOf = (line: Line) => `${line.stable} ${line.tentative}`.trim();
 
 const dateAndTime = (date: Date) =>
   date.toLocaleString("en-GB", { dateStyle: "full", timeStyle: "short" });
+
+const pathsOf = (attachments: Attachment[]) => attachments.map((a) => a.path);
+
+function turn({ question, attachments, answer }: Message) {
+  const attached = attachments.length ? `\nAttached: ${pathsOf(attachments).join(", ")}` : "";
+  return `User: ${question}${attached}\nAssistant: ${answer || "(no answer)"}`;
+}
 
 function transcript(lines: Line[]) {
   let day: string | undefined;
@@ -43,6 +53,7 @@ function transcript(lines: Line[]) {
  */
 export function buildMessage(
   question: string,
+  attachments: Attachment[],
   lines: Line[],
   files: ContextFile[],
   earlier: Message[],
@@ -51,10 +62,9 @@ export function buildMessage(
 ): { text: string; sent: Sent } {
   const changed = fresh ? lines : lines.filter((line) => sent.lines.get(line.key) !== textOf(line));
   const parts: string[] = [];
-  const history = fresh ? earlier.filter((m) => m.answer) : [];
+  const history = fresh ? earlier.filter((m) => m.answer || m.attachments.length) : [];
   if (history.length) {
-    const turns = history.map((m) => `User: ${m.question}\nAssistant: ${m.answer}`);
-    parts.push(`<previous_chat>\n${turns.join("\n\n")}\n</previous_chat>`);
+    parts.push(`<previous_chat>\n${history.map(turn).join("\n\n")}\n</previous_chat>`);
   }
   if (changed.length) {
     const tag = fresh ? "transcript" : "transcript_update";
@@ -67,7 +77,11 @@ export function buildMessage(
     const tag = fresh ? "files" : "files_update";
     parts.push(`<${tag}>\n${newFiles.map((f) => f.name).join("\n")}\n</${tag}>`);
   }
-  parts.push(`<now>${dateAndTime(new Date())}</now>`, question);
+  parts.push(`<now>${dateAndTime(new Date())}</now>`);
+  if (attachments.length) {
+    parts.push(`<attachments>\n${pathsOf(attachments).join("\n")}\n</attachments>`);
+  }
+  if (question) parts.push(question);
   return {
     text: parts.join("\n\n"),
     sent: {

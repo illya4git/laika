@@ -1914,6 +1914,7 @@ dependencies = [
  "gtk",
  "laika-core",
  "libpulse-binding",
+ "percent-encoding",
  "serde",
  "serde_json",
  "tauri",

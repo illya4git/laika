@@ -1,11 +1,13 @@
-import { ArrowUp, Paperclip, Square } from "lucide-react";
+import { ArrowUp, Folder, Paperclip, Square } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import Markdown from "react-markdown";
 import { stopChat, type ChatSettings, type ContextFile, type ProgramSettings } from "./api";
+import { Attachments } from "./Attachments";
 import type { Message } from "./chat-message";
-import { FilesPane } from "./FilesPane";
+import { ContextPane } from "./ContextPane";
 import { effortOptions, providers } from "./providers";
 import { IconButton, Select } from "./ui";
+import { useAttachments, type Attachment } from "./useAttachments";
 
 type Props = {
   messages: Message[];
@@ -14,7 +16,10 @@ type Props = {
   addingFiles: boolean;
   /** Whether the user can see the chat. The question field is focused when that starts. */
   visible: boolean;
-  onAsk: (question: string) => void;
+  onAsk: (question: string, attachments: Attachment[]) => void;
+  /** Runs the action that opens a file picker, maybe after a warning. */
+  onPick: (open: () => void) => void;
+  onError: (message: string) => void;
   onAddFiles: () => void;
   onRemoveFiles: (names: string[]) => void;
   onChange: (change: Partial<ChatSettings>) => void;
@@ -27,18 +32,23 @@ export function Chat({
   addingFiles,
   visible,
   onAsk,
+  onPick,
+  onError,
   onAddFiles,
   onRemoveFiles,
   onChange,
 }: Props) {
-  const [showFiles, setShowFiles] = useState(false);
-  const filesButton = useRef<HTMLButtonElement>(null);
-  const filesId = useId();
+  const [showContext, setShowContext] = useState(false);
+  const contextButton = useRef<HTMLButtonElement>(null);
+  const contextId = useId();
   const [draft, setDraft] = useState("");
+  const { attachments, attaching, add, remove, release } = useAttachments(onError);
+  const picker = useRef<HTMLInputElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const following = useRef(true);
   const running = messages.at(-1)?.state === "running";
+  const ready = !running && !attaching && (draft.trim() !== "" || attachments.length > 0);
   const { provider } = settings;
   const { model, effort } = settings[provider];
   const change = (next: Partial<ProgramSettings>) =>
@@ -52,7 +62,7 @@ export function Chat({
   useLayoutEffect(() => {
     const el = box.current;
     if (el && following.current) el.scrollTop = el.scrollHeight;
-  }, [messages]);
+  }, [messages, attachments, showContext]);
 
   useEffect(() => {
     if (visible) field.current?.focus();
@@ -60,10 +70,16 @@ export function Chat({
 
   function ask() {
     const question = draft.trim();
-    if (!question || running) return;
+    if (!ready) return;
     setDraft("");
+    release();
     following.current = true;
-    onAsk(question);
+    onAsk(question, attachments);
+  }
+
+  function attach(files: File[]) {
+    void add(files);
+    field.current?.focus();
   }
 
   return (
@@ -87,9 +103,12 @@ export function Chat({
         )}
         {messages.map((m) => (
           <div key={m.id} className="contents">
-            <div className="max-w-[85%] self-end rounded-xl bg-accent/20 px-3 py-1.5 wrap-anywhere whitespace-pre-wrap">
-              {m.question}
-            </div>
+            <Attachments attachments={m.attachments} className="max-w-[85%] justify-end self-end" />
+            {m.question && (
+              <div className="max-w-[85%] self-end rounded-xl bg-accent/20 px-3 py-1.5 wrap-anywhere whitespace-pre-wrap">
+                {m.question}
+              </div>
+            )}
             <div className="answer">
               {/* Links and images stay out: the answer may be shaped by what was said on a call. */}
               <Markdown disallowedElements={["a", "img"]} unwrapDisallowed>
@@ -108,17 +127,17 @@ export function Chat({
           </div>
         ))}
       </div>
-      {showFiles && (
-        <FilesPane
-          id={filesId}
+      {showContext && (
+        <ContextPane
+          id={contextId}
           files={files}
           adding={addingFiles}
           provider={provider}
           onAdd={onAddFiles}
           onRemove={onRemoveFiles}
           onClose={() => {
-            setShowFiles(false);
-            filesButton.current?.focus();
+            setShowContext(false);
+            contextButton.current?.focus();
           }}
         />
       )}
@@ -129,6 +148,14 @@ export function Chat({
           ask();
         }}
       >
+        <Attachments
+          attachments={attachments}
+          className="max-h-32 overflow-y-auto px-1 pt-0.5 pb-1"
+          onRemove={(attachment) => {
+            remove(attachment);
+            field.current?.focus();
+          }}
+        />
         <textarea
           ref={field}
           rows={2}
@@ -137,6 +164,13 @@ export function Chat({
           className="block w-full resize-none px-2 py-1 outline-none placeholder:text-dim"
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
+          onPaste={(e) => {
+            const files = [...e.clipboardData.files];
+            // Word and Excel add a picture of the copied text, which isn't what the user wants.
+            if (!files.length || e.clipboardData.getData("text/plain")) return;
+            e.preventDefault();
+            attach(files);
+          }}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
@@ -162,25 +196,31 @@ export function Chat({
             onChange={(e) => change({ effort: e.target.value })}
           />
           <span className="flex-1" />
-          <span className="relative">
-            <IconButton
-              ref={filesButton}
-              icon={Paperclip}
-              label={files.length ? `Files for the AI: ${files.length}` : "Files for the AI"}
-              aria-expanded={showFiles}
-              aria-controls={showFiles ? filesId : undefined}
-              className={showFiles ? "bg-white/10" : ""}
-              onClick={() => setShowFiles(!showFiles)}
-            />
-            {files.length > 0 && (
-              <span
-                aria-hidden
-                className="pointer-events-none absolute top-0 right-0 min-w-4 rounded-full bg-accent px-1 text-center text-[10px] leading-4 font-medium text-black"
-              >
-                {files.length}
-              </span>
-            )}
-          </span>
+          <input
+            ref={picker}
+            type="file"
+            multiple
+            hidden
+            onChange={(e) => {
+              attach([...(e.target.files ?? [])]);
+              // So that picking the same file again counts as a change.
+              e.target.value = "";
+            }}
+          />
+          <IconButton
+            icon={Paperclip}
+            label="Attach files"
+            onClick={() => onPick(() => picker.current?.click())}
+          />
+          <IconButton
+            ref={contextButton}
+            icon={Folder}
+            label="Context"
+            aria-expanded={showContext}
+            aria-controls={showContext ? contextId : undefined}
+            className={showContext ? "bg-white/10" : ""}
+            onClick={() => setShowContext(!showContext)}
+          />
           {running ? (
             <IconButton icon={Square} label="Stop the answer" onClick={() => stopChat()} />
           ) : (
@@ -188,7 +228,7 @@ export function Chat({
               icon={ArrowUp}
               label="Ask"
               type="submit"
-              disabled={!draft.trim()}
+              disabled={!ready}
               className="bg-accent text-black enabled:hover:bg-accent enabled:hover:brightness-110"
             />
           )}

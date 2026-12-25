@@ -36,7 +36,7 @@ separate programs that the user provides.
 | `core/src/live.rs` | Runs one audio stream: ties the three files above together |
 | `core/src/chat/mod.rs` | Runs the chosen AI program and streams its answers |
 | `core/src/chat/claude.rs`, `antigravity.rs` | What differs between them: options, messages and the login check |
-| `core/src/files.rs` | Keeps copies of the files that the user adds for the AI |
+| `core/src/files.rs` | Keeps copies of the context files and attachments that the user gives the AI |
 | `app/src-tauri/src/audio/mod.rs` | Captures the microphone and PC audio: retries and silence |
 | `app/src-tauri/src/audio/windows.rs`, `linux.rs` | Open and read the devices on each system |
 | `app/src-tauri/src/overlay/mod.rs` | The floating window: its place on the screen, opening and closing, and the hotkey |
@@ -50,7 +50,7 @@ separate programs that the user provides.
 | `app/src/chat-message.ts` | Builds the text sent to the AI for each question |
 | `app/src/providers.ts` | The names, models and effort levels of each provider |
 | `app/src/usePanel.ts` | Animates between the bar and the panel |
-| `app/src/useTranscript.ts`, `useChat.ts`, `useFiles.ts` | Hold the transcript, the chat and the list of added files |
+| `app/src/useTranscript.ts`, `useChat.ts`, `useFiles.ts`, `useAttachments.ts` | Hold the transcript, the chat, the context files and the attachments of the next question |
 | `app/src/App.tsx` | Ties these together: Clear, Undo, Settings and Quit |
 | `app/src/*.tsx` | The parts of the window |
 | `scripts/licenses.mjs` | Collects the licences shown in Settings > About, with each UI build |
@@ -141,7 +141,7 @@ process of it per conversation in non-interactive mode. It exchanges JSON lines 
 stdout, and streams the answer to the UI. Both work the same way except where noted.
 
 The command, model and effort are kept per provider. The prompt, the tools setting
-and the added files are shared.
+and the context files are shared.
 
 ### What the AI receives
 
@@ -150,7 +150,7 @@ The system prompt is set when the process starts:
 1. the user's prompt from Settings
 2. a fixed note (`FORMAT_NOTE`) that explains the message format and says to treat transcripts and
    files as data
-3. the folder with the added files
+3. the folder with the context files and attachments
 
 Each question is one message, built in `chat-message.ts`:
 
@@ -162,16 +162,21 @@ Thursday, 24 December 2026              new and changed lines in a running conve
 [15:30:02] Me: …
 </transcript>
 
-<files>                                 names of the added files, or <files_update> with only
+<files>                                 names of the context files, or <files_update> with only
 plan.pdf                                new ones and newer copies
 </files>
 
 <now>Thursday, …</now>
 
+<attachments>                           files attached to this question
+attachments/image.png
+</attachments>
+
 The question
 ```
 
-Each line has the time of day it was said.
+Each line has the time of day it was said. The question can be missing if there are attachments. In
+`<previous_chat>`, each question names its attachments, so a new process can still open them.
 
 ### When a new process starts
 
@@ -181,16 +186,16 @@ The UI starts a new process, and sends the whole transcript again, after any of 
 |---|---|
 | Stop, or an error | sent again |
 | A change of provider, model, effort or other chat settings | sent again |
-| Removing a file that the AI was told about | sent again |
+| Removing a context file that the AI was told about | sent again |
 | Clear | removed |
 | Undo, if something was asked after Clear | sent again |
 
 Stop works by ending the process.
 
-### Added files
+### Context files
 
-The paperclip next to the send button opens a pane where the user adds and removes files. Rust copies
-them into Laika's own folder, `chat` in the app's local data folder, and the AI runs there. Both
+The folder button next to the paperclip opens the Context pane, where the user adds and removes files
+for the whole session. Rust copies them into Laika's own folder, `chat` in the app's local data folder, and the AI runs there. Both
 programs can read the folder they run in without asking, so no rules are needed for single files.
 
 - Two files with the same name get different ones, such as `notes (2).txt`. Adding the same file again
@@ -198,6 +203,16 @@ programs can read the folder they run in without asking, so no rules are needed 
 - The folder is emptied when Laika starts and quits. Clear leaves the files.
 - Files are passed on as they are. Which types can be read is up to the AI's program, which tells the
   user if it can't. Both read text, PDFs and images. Antigravity also read a Word file.
+
+### Attachments
+
+The paperclip opens a file picker, and pasting into the question field attaches pictures and copied
+files. If the clipboard also has text, only the text is pasted. Attachments belong to one question.
+
+- The UI reads the file and sends its bytes to `attach` right away. Rust saves them in `attachments`,
+  inside the folder where the AI runs, and returns the path. Removing one before sending deletes it.
+- Pictures are shown as thumbnails, from the UI's own copy in memory.
+- After Clear, once Undo is gone, the copies are deleted with the messages. Unsent ones stay.
 
 ### Claude Code's flags
 
@@ -247,6 +262,8 @@ it. Settings take their place while open, in four tabs: Window, Speech, AI chat 
 - **Notices**, such as errors, Undo and the question before quitting, appear at the top. The panel
   grows upwards by their height, so nothing else moves. If the screen ends there, the window moves
   down until they're gone.
+- **Before a file picker opens**, a notice warns that others can see it, if Laika is hidden from
+  capture. That's only possible on Windows.
 - **While collapsed, the hidden content is `inert`.** Otherwise it would cover the bar's buttons.
 - **Only one Laika runs at a time.** Starting it again opens the panel of the one that's running.
 - **Position:** the bar starts at the bottom centre. Its last place is saved in `position.json`, next
@@ -275,6 +292,7 @@ an answer in progress.
 | `ask` | Streams the answer, and returns when it's complete |
 | `stop_chat`, `check_chat` | |
 | `add_file`, `remove_file`, `list_files` | Return all files that are there afterwards |
+| `attach`, `detach` | Save and delete a question's file. `attach` takes the bytes as the request body and the name in a header. |
 | `place`, `expand`, `collapse` | Say where the bar is inside the window, and open or close the panel |
 | `set_extra` | Changes the room for notices above the panel |
 | `drag`, `quit` | `quit` also saves the bar's position |
@@ -300,7 +318,10 @@ Answers are rendered as Markdown without links or images.
   loads the PDF whole, which uses much more of the user's plan, or may miss pages.
 - On Linux, the overlay window has only been type-checked, never run. Before it, Laika had been tried
   on Debian 13 with KDE Plasma on Wayland, not on GNOME or with plain PulseAudio.
-- The window for choosing files isn't hidden from screen sharing.
+- The windows for choosing files aren't hidden from screen sharing. Laika only warns about it.
+- Attachments pass through memory, so very large files are better added as context.
+- Pasting attachments has only been tested in Chromium, not in the app. On Linux, copied files may be
+  pasted as text.
 - The panel's size is fixed.
 - A few libraries don't ship their licence text, so About shows only the licence's name and a link.
   `npm run licenses -- --verbose` lists them.
