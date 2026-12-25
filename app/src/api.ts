@@ -16,6 +16,8 @@ export type Settings = {
   opacity: number;
   /** Such as "Ctrl+Alt+Space". Empty for none. */
   hotkey: string;
+  /** Also like that. Only used on Windows. */
+  screenshotHotkey: string;
   hideFromCapture: boolean;
   chat: ChatSettings;
 };
@@ -96,6 +98,9 @@ export const attach = (name: string, contents: ArrayBuffer) =>
   invoke<string>("attach", contents, { headers: { name: encodeURIComponent(name) } });
 export const detach = (path: string) => invoke<void>("detach", { path });
 
+/** A PNG of the screen that the mouse is on. Only works on Windows. */
+export const screenshot = () => invoke<ArrayBuffer>("screenshot");
+
 export type Account = { email: string | null; plan: string | null; expiresAt: string | null };
 
 /** Tries the command, the login and the model. Uses a little of the user's plan. */
@@ -120,9 +125,11 @@ export const setExtra = (extra: number) => invoke<Place>("set_extra", { extra })
 export const collapse = () => invoke<void>("collapse");
 export const drag = () => invoke<void>("drag");
 export const quit = () => invoke<void>("quit");
-export const setHotkey = (hotkey: string) => invoke<void>("set_hotkey", { hotkey });
+export const setHotkeys = (panel: string, screenshot: string) =>
+  invoke<void>("set_hotkeys", { panel, screenshot });
 export const setHiddenFromCapture = (hidden: boolean) =>
   invoke<void>("set_hidden_from_capture", { hidden });
 export const onHotkey = (action: () => void) => onEvent("hotkey", action);
+export const onScreenshotHotkey = (action: () => void) => onEvent("screenshot", action);
 /** Runs when the user starts Laika again while it's running. */
 export const onStartedAgain = (action: () => void) => onEvent("open", action);

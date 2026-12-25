@@ -335,29 +335,41 @@ pub fn single_instance() -> TauriPlugin<Wry> {
     })
 }
 
-/// Tells the UI when the hotkey is pressed.
 pub fn hotkeys() -> TauriPlugin<Wry> {
-    tauri_plugin_global_shortcut::Builder::new()
-        .with_handler(|app, _, event| {
-            if event.state() == ShortcutState::Pressed {
-                let _ = app.emit("hotkey", ());
-            }
-        })
-        .build()
+    tauri_plugin_global_shortcut::Builder::new().build()
 }
 
-/// Replaces the hotkey. An empty one turns it off.
+/// Replaces the hotkeys. The UI gets an event when one is pressed. An empty one is off.
 #[tauri::command]
-pub fn set_hotkey(app: AppHandle, hotkey: String) -> Result<(), String> {
+pub fn set_hotkeys(app: AppHandle, panel: String, screenshot: String) -> Result<(), String> {
     let shortcuts = app.global_shortcut();
     shortcuts.unregister_all().map_err(|e| e.to_string())?;
-    if hotkey.is_empty() {
+    if !panel.is_empty() && panel == screenshot {
+        return Err(format!("{panel} can't be the hotkey for two things"));
+    }
+    // One that's taken doesn't stop the other from working.
+    let mut taken = Vec::new();
+    for (hotkey, name) in [(panel, "hotkey"), (screenshot, "screenshot")] {
+        if hotkey.is_empty() {
+            continue;
+        }
+        let registered = shortcuts.on_shortcut(hotkey.as_str(), move |app, _, event| {
+            if event.state() == ShortcutState::Pressed {
+                let _ = app.emit(name, ());
+            }
+        });
+        if let Err(e) = registered {
+            eprintln!("can't register {hotkey}: {e}");
+            taken.push(hotkey);
+        }
+    }
+    if taken.is_empty() {
         return Ok(());
     }
-    shortcuts.register(hotkey.as_str()).map_err(|e| {
-        eprintln!("can't register {hotkey}: {e}");
-        format!("can't use {hotkey} as the hotkey. Another app may be using it.")
-    })
+    let taken = taken.join(" or ");
+    Err(format!(
+        "can't use {taken} as a hotkey. Another app may be using it."
+    ))
 }
 
 #[tauri::command]

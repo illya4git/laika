@@ -35,6 +35,7 @@ export function App() {
   const [error, setError] = useState<string>();
   const [editing, setEditing] = useState(false);
   const [opacity, setOpacity] = useState<number>();
+  const [recordingHotkey, setRecordingHotkey] = useState(false);
   const [quitting, setQuitting] = useState(false);
   // Opens a file picker, once the user has seen that others may see it.
   const [picking, setPicking] = useState<() => void>();
@@ -77,9 +78,11 @@ export function App() {
   }, []);
 
   const hotkey = settings?.hotkey;
+  const screenshotHotkey = windows ? settings?.screenshotHotkey : "";
   useEffect(() => {
-    if (hotkey !== undefined) report(api.setHotkey(hotkey));
-  }, [hotkey, report]);
+    if (hotkey === undefined || screenshotHotkey === undefined) return;
+    report(recordingHotkey ? api.setHotkeys("", "") : api.setHotkeys(hotkey, screenshotHotkey));
+  }, [hotkey, screenshotHotkey, recordingHotkey, report]);
 
   const hidden = settings?.hideFromCapture;
   useEffect(() => {
@@ -218,6 +221,7 @@ export function App() {
             <SettingsView
               settings={settings}
               onOpacity={setOpacity}
+              onRecordingHotkey={setRecordingHotkey}
               onSave={(next) => {
                 save(next);
                 closeSettings();

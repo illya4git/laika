@@ -56,6 +56,8 @@ Laika isn't in the taskbar or tray. To quit, use the power button in the panel.
 - **Screen sharing:** on Windows, Laika is hidden from screenshots and shared screens, unless you turn
   that off. The window for choosing files can't be hidden, so Laika warns you before opening it.
   **On Linux, others can see everything.**
+- **Screenshots** are taken only when you press the camera button or its hotkey, on Windows. They show
+  the whole screen that the mouse is on, and are sent with your next question unless you remove them.
 - **Files** that you attach to a question, or add under Context, are copied for the AI. Copies of
   attachments are deleted after Clear, and all others when Laika quits. The AI can't read other files or run commands, unless you allow all tools in Settings.
 

@@ -3,6 +3,7 @@
 
 mod audio;
 mod overlay;
+mod screenshot;
 mod settings;
 
 use std::{borrow::Cow, fs, path::PathBuf, sync::Mutex, time::Duration};
@@ -242,13 +243,14 @@ fn main() {
             list_files,
             attach,
             detach,
+            screenshot::screenshot,
             overlay::place,
             overlay::expand,
             overlay::set_extra,
             overlay::collapse,
             overlay::drag,
             overlay::quit,
-            overlay::set_hotkey,
+            overlay::set_hotkeys,
             overlay::set_hidden_from_capture
         ])
         .setup(|app| {

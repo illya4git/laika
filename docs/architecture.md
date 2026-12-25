@@ -39,7 +39,8 @@ separate programs that the user provides.
 | `core/src/files.rs` | Keeps copies of the context files and attachments that the user gives the AI |
 | `app/src-tauri/src/audio/mod.rs` | Captures the microphone and PC audio: retries and silence |
 | `app/src-tauri/src/audio/windows.rs`, `linux.rs` | Open and read the devices on each system |
-| `app/src-tauri/src/overlay/mod.rs` | The floating window: its place on the screen, opening and closing, and the hotkey |
+| `app/src-tauri/src/overlay/mod.rs` | The floating window: its place on the screen, opening and closing, and the hotkeys |
+| `app/src-tauri/src/screenshot.rs` | Takes a picture of the screen, on Windows |
 | `app/src-tauri/src/overlay/windows.rs`, `linux.rs` | Cut the window down to the bar on each system |
 | `app/src-tauri/src/settings.rs` | Loads and saves settings, and holds their defaults |
 | `app/src-tauri/src/main.rs` | The commands that the UI can call |
@@ -211,6 +212,9 @@ files. If the clipboard also has text, only the text is pasted. Attachments belo
 
 - The UI reads the file and sends its bytes to `attach` right away. Rust saves them in `attachments`,
   inside the folder where the AI runs, and returns the path. Removing one before sending deletes it.
+- **Screenshots, on Windows:** the camera button or a second hotkey takes a picture of the whole screen
+  that the mouse is on, and attaches it like any other file. It's named after the time. The hotkey
+  leaves the panel as it is.
 - Pictures are shown as thumbnails, from the UI's own copy in memory.
 - After Clear, once Undo is gone, the copies are deleted with the messages. Unsent ones stay.
 
@@ -273,6 +277,7 @@ it. Settings take their place while open, in four tabs: Window, Speech, AI chat 
 |---|---|---|
 | Hidden from screenshots and screen sharing | yes, from Windows 10 2004 | no |
 | Kept out of the taskbar and Alt+Tab | yes, as a tool window | asks the desktop to |
+| Screenshots for the AI | yes | no |
 | Placing, on top, hotkey | yes | through XWayland |
 
 ### Clear and Undo
@@ -296,7 +301,8 @@ an answer in progress.
 | `place`, `expand`, `collapse` | Say where the bar is inside the window, and open or close the panel |
 | `set_extra` | Changes the room for notices above the panel |
 | `drag`, `quit` | `quit` also saves the bar's position |
-| `set_hotkey`, `set_hidden_from_capture` | Called at the start and when the setting changes |
+| `screenshot` | Returns a PNG as bytes. The UI then sends it to `attach`. |
+| `set_hotkeys`, `set_hidden_from_capture` | Called at the start and when the setting changes. Hotkeys are also off while the user records a new one. |
 
 Answers are rendered as Markdown without links or images.
 
@@ -319,6 +325,8 @@ Answers are rendered as Markdown without links or images.
 - On Linux, the overlay window has only been type-checked, never run. Before it, Laika had been tried
   on Debian 13 with KDE Plasma on Wayland, not on GNOME or with plain PulseAudio.
 - The windows for choosing files aren't hidden from screen sharing. Laika only warns about it.
+- If Laika isn't hidden from capture, it's in its own screenshots.
+- After the screenshot hotkey, nothing shows that it worked until the panel is open.
 - Attachments pass through memory, so very large files are better added as context.
 - Pasting attachments has only been tested in Chromium, not in the app. On Linux, copied files may be
   pasted as text.

@@ -304,6 +304,19 @@ chat. Files for the whole session stay in a separate pane, now called Context.
 - **No drag and drop.** Dragging files across a shared screen doesn't suit a hidden window.
 - **Laika warns before every file picker** while it's hidden from capture, because the picker isn't.
 
+### 32. Laika takes its own screenshots
+
+Windows' screenshot tool shows an overlay that others may see on a shared screen. Laika's hotkey shows
+nothing, and Laika itself isn't in the picture while it's hidden from capture.
+
+- **The whole screen that the mouse is on.** In a call, the active window is often not the one with the
+  slides, and choosing an area would need an overlay.
+- **Only the user takes them.** They see the picture before it's sent. **Revisit** when the AI gets its
+  own tools.
+- **Copied with GDI**, the oldest way. The newer Windows.Graphics.Capture can draw a border around the
+  screen while it works.
+- **Windows only.** On Wayland, apps have to ask through the desktop, which usually shows a window.
+
 ## Window
 
 ### 23. One overlay window with two states

@@ -26,6 +26,8 @@ pub struct Settings {
     pub opacity: u8,
     /// Opens and closes the panel from any app. Empty for none.
     pub hotkey: String,
+    /// Attaches a screenshot to the next question. Empty for none.
+    pub screenshot_hotkey: String,
     pub hide_from_capture: bool,
     pub chat: ChatSettings,
 }
@@ -110,6 +112,7 @@ impl Default for Settings {
             refresh_ms: 1000,
             opacity: 78,
             hotkey: "Ctrl+Alt+Space".into(),
+            screenshot_hotkey: "Ctrl+Alt+Shift+Space".into(),
             hide_from_capture: true,
             chat: ChatSettings::default(),
         }
@@ -217,6 +220,7 @@ mod tests {
             "refreshMs",
             "opacity",
             "hotkey",
+            "screenshotHotkey",
             "hideFromCapture",
             "chat",
         ] {

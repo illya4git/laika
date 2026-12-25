@@ -1,10 +1,11 @@
-import { ArrowUp, Folder, Paperclip, Square } from "lucide-react";
+import { ArrowUp, Camera, Folder, Paperclip, Square } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import Markdown from "react-markdown";
-import { stopChat, type ChatSettings, type ContextFile, type ProgramSettings } from "./api";
+import { onScreenshotHotkey, stopChat, type ChatSettings, type ContextFile, type ProgramSettings } from "./api";
 import { Attachments } from "./Attachments";
 import type { Message } from "./chat-message";
 import { ContextPane } from "./ContextPane";
+import { windows } from "./platform";
 import { effortOptions, providers } from "./providers";
 import { IconButton, Select } from "./ui";
 import { useAttachments, type Attachment } from "./useAttachments";
@@ -42,7 +43,7 @@ export function Chat({
   const contextButton = useRef<HTMLButtonElement>(null);
   const contextId = useId();
   const [draft, setDraft] = useState("");
-  const { attachments, attaching, add, remove, release } = useAttachments(onError);
+  const { attachments, attaching, add, capture, remove, release } = useAttachments(onError);
   const picker = useRef<HTMLInputElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
@@ -67,6 +68,12 @@ export function Chat({
   useEffect(() => {
     if (visible) field.current?.focus();
   }, [visible]);
+
+  // Also while the panel is closed.
+  useEffect(() => {
+    const stop = onScreenshotHotkey(() => void capture());
+    return () => void stop.then((stop) => stop());
+  }, [capture]);
 
   function ask() {
     const question = draft.trim();
@@ -207,6 +214,16 @@ export function Chat({
               e.target.value = "";
             }}
           />
+          {windows && (
+            <IconButton
+              icon={Camera}
+              label="Attach a screenshot"
+              onClick={() => {
+                void capture();
+                field.current?.focus();
+              }}
+            />
+          )}
           <IconButton
             icon={Paperclip}
             label="Attach files"

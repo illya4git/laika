@@ -47,6 +47,20 @@ export function useAttachments(onError: (message: string) => void) {
     [onError],
   );
 
+  /** Takes a picture of the screen. */
+  const capture = useCallback(async () => {
+    setPending((n) => n + 1);
+    try {
+      const picture = await api.screenshot();
+      // Short enough to fit on the thumbnail, and it tells the AI when it was taken.
+      const time = new Date().toLocaleTimeString("en-GB").replaceAll(":", "-");
+      await add([new File([picture], `${time}.png`, { type: "image/png" })]);
+    } catch (e) {
+      onError(String(e));
+    }
+    setPending((n) => n - 1);
+  }, [add, onError]);
+
   function remove(attachment: Attachment) {
     setAttachments((old) => old.filter((a) => a !== attachment));
     discard([attachment]);
@@ -55,5 +69,5 @@ export function useAttachments(onError: (message: string) => void) {
   /** Once sent, they belong to the message. */
   const release = () => setAttachments([]);
 
-  return { attachments, attaching: pending > 0, add, remove, release };
+  return { attachments, attaching: pending > 0, add, capture, remove, release };
 }

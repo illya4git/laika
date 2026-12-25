@@ -32,12 +32,13 @@ type Tab = (typeof tabs)[number][0];
 type Props = {
   settings: Settings;
   onOpacity: (opacity: number) => void;
+  onRecordingHotkey: (recording: boolean) => void;
   onSave: (settings: Settings) => void;
   onClose: () => void;
 };
 
 /** Takes the place of the transcript and chat while it's open. */
-export function SettingsView({ settings, onOpacity, onSave, onClose }: Props) {
+export function SettingsView({ settings, onOpacity, onRecordingHotkey, onSave, onClose }: Props) {
   const [draft, setDraft] = useState(settings);
   const [tab, setTab] = useState<Tab>("window");
   const tabList = useRef<HTMLDivElement>(null);
@@ -146,9 +147,26 @@ export function SettingsView({ settings, onOpacity, onSave, onClose }: Props) {
         <hr />
         <label>
           Hotkey to open and close the panel
-          <HotkeyField value={draft.hotkey} onChange={(hotkey) => set({ hotkey })} />
+          <HotkeyField
+            value={draft.hotkey}
+            onChange={(hotkey) => set({ hotkey })}
+            onRecording={onRecordingHotkey}
+          />
           <small>Click here and press the keys. Backspace turns it off.</small>
         </label>
+        {windows && (
+          <label>
+            Hotkey to attach a screenshot
+            <HotkeyField
+              value={draft.screenshotHotkey}
+              onChange={(screenshotHotkey) => set({ screenshotHotkey })}
+              onRecording={onRecordingHotkey}
+            />
+            <small>
+              Adds the screen that the mouse is on to your next question, without opening Laika.
+            </small>
+          </label>
+        )}
       </div>
       <div {...panel("speech")}>
         <label>

@@ -1915,6 +1915,7 @@ dependencies = [
  "laika-core",
  "libpulse-binding",
  "percent-encoding",
+ "png",
  "serde",
  "serde_json",
  "tauri",
