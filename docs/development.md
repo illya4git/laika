@@ -129,7 +129,8 @@ On Windows, run the last one with `cargo run -p laika --example listen -- …`. 
 - **Test real clicks:** scripted `click()` calls also work on covered buttons. Compare with
   `document.elementFromPoint`.
 - **UI only:** serve `app/dist` with `npx vite preview` and define `window.__TAURI_INTERNALS__` in
-  the browser before the page loads, to stand in for the Rust side.
+  the browser before the page loads, to stand in for the Rust side. The README's `docs/images/demo.gif`
+  was recorded this way, with an invented desktop and meeting.
 - **No real audio:** point Laika at a small local server that returns fixed text.
 
 Unmuting a side opens the real microphone and captures everything the PC plays. Get the user's

@@ -6,6 +6,10 @@ Antigravity about the meeting while it's running.
 
 It's an early prototype.
 
+![A desktop with a shared table, a call and Laika. Its small bar opens into a panel, and the words of both sides appear as they're spoken. After a click on the camera button and one on Answer, the AI answers the last question with numbers from the table.](docs/images/demo.gif)
+
+*The desktop, the meeting and the answer in this recording are made up.*
+
 ## What you need
 
 - **Windows 10 or 11.** Hiding from screen sharing needs Windows 10 version 2004 or later. Laika also
