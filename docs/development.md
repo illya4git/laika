@@ -76,17 +76,22 @@ shows it. While it starts with 0, raise the last number for fixes and the middle
 1. Run the [checks](#checks). GitHub runs the tests, but not the formatting or lints.
 2. Change `version` in `Cargo.toml`, and run `cargo check -p laika-core` to update `Cargo.lock`.
 3. Commit both as "Release 0.2.0", and push `main`.
-4. Push the tag: `git tag v0.2.0 && git push origin v0.2.0`.
-5. `.github/workflows/release.yml` builds and tests the app, and drafts a release with the commit titles
-   since the last tag. It stops if the tag and version differ.
-6. Edit the notes, and try the draft's `laika.exe` on Windows: the overlay, real audio, and hiding from
-   capture. Then publish it.
+4. Start **Release** from the repository's Actions tab, or with `gh workflow run release.yml`. It builds
+   and tests the app, and drafts a release with the commit titles since the last one.
+5. Edit the notes, and try the draft's `laika.exe` on Windows: the overlay, real audio, and hiding from
+   capture.
+6. Publish the draft. GitHub then creates the tag, `v0.2.0`, on the commit that was built.
 
-If something is wrong before publishing, delete the draft and the tag, and tag again. Afterwards,
-release the next version instead, so that one version never means two programs.
+If something is wrong before publishing, push a fix and start the workflow again. It replaces the draft's
+program and keeps its notes, so add new changes to them yourself. A published version can't be built
+again: release the next one instead, so that one version never means two programs. Don't create tags by
+hand.
 
-To try the build without a release, start the workflow by hand from the repository's Actions tab. The
-program is kept there for 14 days, as `laika`.
+For a trial run, turn off **Draft a release** when starting it. The program is kept in the Actions tab
+for 14 days, as `laika`.
+
+Compiled dependencies are cached until they, Rust, or the workflow change, or for 7 days after their last
+use. With a cache, only Laika is compiled.
 
 ## Try parts on their own
 

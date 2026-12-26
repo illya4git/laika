@@ -1,5 +1,5 @@
 // Collects the licences of everything that ends up in the app, for Settings > About.
-// Runs with each UI build. Tauri says which system it's building for.
+// Runs with each UI build.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -7,6 +7,8 @@ import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const app = join(root, "app");
+// Without a target, Cargo also downloads the crates for every other system.
+const target = process.env.TAURI_ENV_TARGET_TRIPLE ?? "x86_64-pc-windows-msvc";
 const run = (cwd, program, ...args) =>
   execFileSync(program, args, { cwd, encoding: "utf8", maxBuffer: 1 << 28 });
 
@@ -18,12 +20,12 @@ const texts = (folder) =>
     .filter(Boolean);
 
 function crates() {
-  const target = process.env.TAURI_ENV_TARGET_TRIPLE;
   const tree = run(root, "cargo", "tree", "--locked", "-p", "laika", "-e", "normal", "--prefix", "none",
-    "-f", "{p}", ...(target ? ["--target", target] : []));
+    "-f", "{p}", "--target", target);
   // Lines look like "serde v1.0.0" or "serde v1.0.0 (*)".
   const used = new Set(tree.split("\n").map((line) => line.split(" ").slice(0, 2).join(" ")));
-  const { packages } = JSON.parse(run(root, "cargo", "metadata", "--locked", "--format-version", "1"));
+  const { packages } = JSON.parse(run(root, "cargo", "metadata", "--locked", "--format-version", "1",
+    "--filter-platform", target));
   return packages
     .filter((p) => p.source && used.has(`${p.name} v${p.version}`))
     .map((p) => ({

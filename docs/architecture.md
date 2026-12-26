@@ -55,7 +55,7 @@ separate programs that the user provides.
 | `app/src/*.tsx` | The parts of the window |
 | `scripts/licenses.mjs` | Collects the licences shown in Settings > About, with each UI build |
 | `scripts/wsl.sh` | Builds the app in WSL2 and launches it on Windows |
-| `.github/workflows/release.yml` | Builds the app on GitHub and drafts a release for each version tag |
+| `.github/workflows/release.yml` | Builds the app on GitHub and drafts a release, when started by hand |
 | `app/src/styles.css` | Tailwind's theme, and the styles that classes can't express |
 
 Two boundaries matter:
