@@ -1,10 +1,18 @@
 import { ArrowUp, Camera, Folder, Paperclip, Square } from "lucide-react";
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from "react";
 import Markdown from "react-markdown";
-import { onScreenshotHotkey, stopChat, type ChatSettings, type ContextFile, type ProgramSettings } from "./api";
+import {
+  onHotkey,
+  stopChat,
+  type ChatSettings,
+  type ContextFile,
+  type ProgramSettings,
+  type QuickPrompt,
+} from "./api";
 import { Attachments } from "./Attachments";
 import type { Message } from "./chat-message";
 import { ContextPane } from "./ContextPane";
+import { readable } from "./HotkeyField";
 import { windows } from "./platform";
 import { effortOptions, providers } from "./providers";
 import { IconButton, Select } from "./ui";
@@ -13,11 +21,14 @@ import { useAttachments, type Attachment } from "./useAttachments";
 type Props = {
   messages: Message[];
   settings: ChatSettings;
+  quickPrompts: QuickPrompt[];
   files: ContextFile[];
   addingFiles: boolean;
   /** Whether the user can see the chat. The question field is focused when that starts. */
   visible: boolean;
   onAsk: (question: string, attachments: Attachment[]) => void;
+  /** Opens the panel, if it's closed. */
+  onOpen: () => void;
   /** Runs the action that opens a file picker, maybe after a warning. */
   onPick: (open: () => void) => void;
   onError: (message: string) => void;
@@ -29,10 +40,12 @@ type Props = {
 export function Chat({
   messages,
   settings,
+  quickPrompts,
   files,
   addingFiles,
   visible,
   onAsk,
+  onOpen,
   onPick,
   onError,
   onAddFiles,
@@ -43,6 +56,8 @@ export function Chat({
   const contextButton = useRef<HTMLButtonElement>(null);
   const contextId = useId();
   const [draft, setDraft] = useState("");
+  // A quick prompt that waits until the attachments are ready.
+  const [queued, setQueued] = useState<string>();
   const { attachments, attaching, add, capture, remove, release } = useAttachments(onError);
   const picker = useRef<HTMLInputElement>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -69,19 +84,44 @@ export function Chat({
     if (visible) field.current?.focus();
   }, [visible]);
 
+  const runHotkey = useEffectEvent((action: string) => {
+    if (action === "screenshot") return void capture();
+    const prompt = action.startsWith("prompt ") && quickPrompts[Number(action.slice(7))];
+    if (!prompt) return;
+    onOpen();
+    askQuick(prompt);
+  });
+
   // Also while the panel is closed.
   useEffect(() => {
-    const stop = onScreenshotHotkey(() => void capture());
+    const stop = onHotkey(runHotkey);
     return () => void stop.then((stop) => stop());
-  }, [capture]);
+  }, []);
 
-  function ask() {
-    const question = draft.trim();
-    if (!ready) return;
-    setDraft("");
+  const sendQueued = useEffectEvent((prompt: string) => {
+    setQueued(undefined);
+    if (!running) send(prompt);
+  });
+
+  useEffect(() => {
+    if (queued !== undefined && !attaching) sendQueued(queued);
+  }, [queued, attaching]);
+
+  function send(question: string) {
     release();
     following.current = true;
     onAsk(question, attachments);
+  }
+
+  function ask() {
+    if (!ready) return;
+    setDraft("");
+    send(draft.trim());
+  }
+
+  /** Leaves the draft alone. */
+  function askQuick({ prompt }: QuickPrompt) {
+    if (!running) setQueued(prompt.trim());
   }
 
   function attach(files: File[]) {
@@ -147,6 +187,29 @@ export function Chat({
             contextButton.current?.focus();
           }}
         />
+      )}
+      {quickPrompts.length > 0 && (
+        <div
+          role="group"
+          aria-label="Quick prompts"
+          className="mx-2.5 mb-2 flex max-h-20 shrink-0 flex-wrap gap-1.5 overflow-y-auto"
+        >
+          {quickPrompts.map((p, i) => (
+            <button
+              key={i}
+              type="button"
+              title={p.hotkey ? `${p.prompt}\n\n${readable(p.hotkey)}` : p.prompt}
+              disabled={running || queued !== undefined}
+              className="max-w-full truncate rounded-full border border-line bg-white/5 px-3 py-1 enabled:hover:bg-white/10 disabled:opacity-40"
+              onClick={() => {
+                askQuick(p);
+                field.current?.focus();
+              }}
+            >
+              {p.name}
+            </button>
+          ))}
+        </div>
       )}
       <form
         className="mx-2.5 rounded-xl border border-line bg-white/5 p-1.5 focus-within:border-accent/60"

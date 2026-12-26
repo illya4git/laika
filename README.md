@@ -41,6 +41,9 @@ you a `.deb` package to install.
 5. Turn on the microphone and speaker buttons to transcribe each side. Both are off when Laika opens.
    A side that's off isn't captured or sent.
 
+6. Ask in the chat, or use the buttons above the question field, such as **Answer** and **Summary**.
+   Change them and their hotkeys under **Settings > Prompts**.
+
 Laika isn't in the taskbar or tray. To quit, use the power button in the panel.
 
 ## Privacy

@@ -179,6 +179,13 @@ The question
 Each line has the time of day it was said. The question can be missing if there are attachments. In
 `<previous_chat>`, each question names its attachments, so a new process can still open them.
 
+### Quick prompts
+
+Buttons above the question field send a prompt from Settings as a question, with the waiting
+attachments. The draft stays. Each can have a hotkey, which also opens the panel. While a screenshot or
+file is still being attached, the prompt waits for it. While an answer is being written, the buttons are
+off and the hotkeys only open the panel.
+
 ### When a new process starts
 
 The UI starts a new process, and sends the whole transcript again, after any of these:
@@ -255,7 +262,8 @@ folder, `check`, so it doesn't disturb a conversation. Antigravity doesn't say w
 
 There is one window with two states. The **bar** holds the mute buttons and a button to open. It grows
 into the **panel**, where the same row stays at the bottom, and the transcript and chat appear above
-it. Settings take their place while open, in four tabs: Window, Speech, AI chat and About.
+it. Settings take their place while open, in five tabs: Window, Speech, AI chat, Prompts and
+About.
 
 - **The window never changes size**, even if it's higher than the screen. Windows would limit it, so
   Laika sets the size in a way that skips the limit. It has room for the panel and 240 pixels above it. Everything
@@ -302,7 +310,7 @@ an answer in progress.
 | `set_extra` | Changes the room for notices above the panel |
 | `drag`, `quit` | `quit` also saves the bar's position |
 | `screenshot` | Returns a PNG as bytes. The UI then sends it to `attach`. |
-| `set_hotkeys`, `set_hidden_from_capture` | Called at the start and when the setting changes. Hotkeys are also off while the user records a new one. |
+| `set_hotkeys`, `set_hidden_from_capture` | Called at the start and when the setting changes. Each hotkey has an action, which the UI gets in the `hotkey` event. Hotkeys are also off while the user records a new one. |
 
 Answers are rendered as Markdown without links or images.
 

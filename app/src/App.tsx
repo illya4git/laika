@@ -19,6 +19,12 @@ const UNDO_MS = 6000;
 const streamSettings = (s: Settings) =>
   JSON.stringify([s.baseUrl, s.model, s.apiKey, s.language, s.mode, s.refreshMs]);
 
+const hotkeysOf = (s: Settings): api.Hotkey[] => [
+  { keys: s.hotkey, action: "panel" },
+  { keys: windows ? s.screenshotHotkey : "", action: "screenshot" },
+  ...s.quickPrompts.map((p, i) => ({ keys: p.hotkey, action: `prompt ${i}` as const })),
+];
+
 function Notice({ children, alert }: { children: ReactNode; alert?: boolean }) {
   return (
     <div
@@ -77,12 +83,11 @@ export function App() {
     return () => observer.disconnect();
   }, []);
 
-  const hotkey = settings?.hotkey;
-  const screenshotHotkey = windows ? settings?.screenshotHotkey : "";
+  // As text, so that other changes to the settings don't register them again.
+  const hotkeys = settings && JSON.stringify(recordingHotkey ? [] : hotkeysOf(settings));
   useEffect(() => {
-    if (hotkey === undefined || screenshotHotkey === undefined) return;
-    report(recordingHotkey ? api.setHotkeys("", "") : api.setHotkeys(hotkey, screenshotHotkey));
-  }, [hotkey, screenshotHotkey, recordingHotkey, report]);
+    if (hotkeys) report(api.setHotkeys(JSON.parse(hotkeys)));
+  }, [hotkeys, report]);
 
   const hidden = settings?.hideFromCapture;
   useEffect(() => {
@@ -90,7 +95,10 @@ export function App() {
   }, [hidden, report]);
 
   useEffect(() => {
-    const stops = [api.onHotkey(() => setPanel()), api.onStartedAgain(() => setPanel(true))];
+    const stops = [
+      api.onHotkey((action) => action === "panel" && setPanel()),
+      api.onStartedAgain(() => setPanel(true)),
+    ];
     return () => stops.forEach((stop) => void stop.then((stop) => stop()));
   }, [setPanel]);
 
@@ -260,6 +268,7 @@ export function App() {
               <Chat
                 messages={messages}
                 settings={settings.chat}
+                quickPrompts={settings.quickPrompts}
                 files={context.files}
                 addingFiles={context.adding}
                 visible={open && !editing}
@@ -275,6 +284,7 @@ export function App() {
                     epoch.shownFrom,
                   )
                 }
+                onOpen={() => setPanel(true)}
                 onPick={pick}
                 onError={setError}
                 onAddFiles={() => pick(context.pick)}

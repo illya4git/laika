@@ -9,9 +9,9 @@
 #[cfg_attr(target_os = "linux", path = "linux.rs")]
 mod system;
 
-use std::{fs, path::PathBuf, sync::Mutex};
+use std::{collections::HashSet, fs, path::PathBuf, sync::Mutex};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::{
     plugin::TauriPlugin, App, AppHandle, Emitter, Manager, Monitor, PhysicalPosition, State,
     WebviewWindow, Window, WindowEvent, Wry,
@@ -339,36 +339,45 @@ pub fn hotkeys() -> TauriPlugin<Wry> {
     tauri_plugin_global_shortcut::Builder::new().build()
 }
 
-/// Replaces the hotkeys. The UI gets an event when one is pressed. An empty one is off.
+#[derive(Deserialize)]
+pub struct Hotkey {
+    /// Such as `Ctrl+Alt+Space`. Empty if it's off.
+    keys: String,
+    /// What the UI gets in the `hotkey` event.
+    action: String,
+}
+
+/// Replaces all hotkeys. One that can't be used doesn't stop the others from working.
 #[tauri::command]
-pub fn set_hotkeys(app: AppHandle, panel: String, screenshot: String) -> Result<(), String> {
+pub fn set_hotkeys(app: AppHandle, hotkeys: Vec<Hotkey>) -> Result<(), String> {
     let shortcuts = app.global_shortcut();
     shortcuts.unregister_all().map_err(|e| e.to_string())?;
-    if !panel.is_empty() && panel == screenshot {
-        return Err(format!("{panel} can't be the hotkey for two things"));
-    }
-    // One that's taken doesn't stop the other from working.
+    let mut used = HashSet::new();
     let mut taken = Vec::new();
-    for (hotkey, name) in [(panel, "hotkey"), (screenshot, "screenshot")] {
-        if hotkey.is_empty() {
+    for Hotkey { keys, action } in hotkeys {
+        if keys.is_empty() {
             continue;
         }
-        let registered = shortcuts.on_shortcut(hotkey.as_str(), move |app, _, event| {
+        if !used.insert(keys.clone()) {
+            taken.push(format!("{keys} twice"));
+            continue;
+        }
+        let registered = shortcuts.on_shortcut(keys.as_str(), move |app, _, event| {
             if event.state() == ShortcutState::Pressed {
-                let _ = app.emit(name, ());
+                let _ = app.emit("hotkey", &action);
             }
         });
         if let Err(e) = registered {
-            eprintln!("can't register {hotkey}: {e}");
-            taken.push(hotkey);
+            eprintln!("can't register {keys}: {e}");
+            taken.push(keys);
         }
     }
     if taken.is_empty() {
         return Ok(());
     }
-    let taken = taken.join(" or ");
+    let taken = taken.join(", ");
     Err(format!(
-        "can't use {taken} as a hotkey. Another app may be using it."
+        "can't use these hotkeys: {taken}. Another app may be using them."
     ))
 }
 

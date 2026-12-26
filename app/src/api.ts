@@ -19,8 +19,12 @@ export type Settings = {
   /** Also like that. Only used on Windows. */
   screenshotHotkey: string;
   hideFromCapture: boolean;
+  quickPrompts: QuickPrompt[];
   chat: ChatSettings;
 };
+
+/** A button that sends `prompt`. An empty `hotkey` means none. */
+export type QuickPrompt = { name: string; prompt: string; hotkey: string };
 
 export type Provider = "claude" | "antigravity";
 
@@ -125,11 +129,13 @@ export const setExtra = (extra: number) => invoke<Place>("set_extra", { extra })
 export const collapse = () => invoke<void>("collapse");
 export const drag = () => invoke<void>("drag");
 export const quit = () => invoke<void>("quit");
-export const setHotkeys = (panel: string, screenshot: string) =>
-  invoke<void>("set_hotkeys", { panel, screenshot });
+/** `action` is what `onHotkey` gets. A hotkey is off if `keys` is empty. */
+export type Hotkey = { keys: string; action: "panel" | "screenshot" | `prompt ${number}` };
+/** Replaces all hotkeys. */
+export const setHotkeys = (hotkeys: Hotkey[]) => invoke<void>("set_hotkeys", { hotkeys });
 export const setHiddenFromCapture = (hidden: boolean) =>
   invoke<void>("set_hidden_from_capture", { hidden });
-export const onHotkey = (action: () => void) => onEvent("hotkey", action);
-export const onScreenshotHotkey = (action: () => void) => onEvent("screenshot", action);
+export const onHotkey = (run: (action: Hotkey["action"]) => void) =>
+  onEvent<Hotkey["action"]>("hotkey", (event) => run(event.payload));
 /** Runs when the user starts Laika again while it's running. */
 export const onStartedAgain = (action: () => void) => onEvent("open", action);

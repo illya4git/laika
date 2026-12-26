@@ -317,6 +317,17 @@ nothing, and Laika itself isn't in the picture while it's hidden from capture.
   screen while it works.
 - **Windows only.** On Wayland, apps have to ask through the desktop, which usually shows a window.
 
+### 33. Quick prompts send at once
+
+In a call there's no time to type, so a button or hotkey sends the prompt without another step.
+
+- **They're kept apart from the chat settings.** A change to those starts a new process.
+- **A hotkey opens the panel**, because the answer is what the user wants to see.
+- **They don't interrupt an answer.** Stopping ends the process, and the next question would have to send
+  everything again.
+- **The default prompts name the meeting's language.** Laika's prompt asks for the language of the
+  question, and these are in English.
+
 ## Window
 
 ### 23. One overlay window with two states
@@ -408,8 +419,26 @@ Both CLIs support MCP, the standard way to add tools.
   [custom agent](https://antigravity.google/docs/subagents/), which Laika already uses, can also name MCP
   servers.
 
+**A tool for taking screenshots** would let the AI look at the screen when a question needs it. It
+could also capture something private that the user never saw being sent, and something said on a call
+could prompt it to. So it should be off by default, and show each picture in the chat. A cheaper step is
+to tell the AI to ask the user for a screenshot.
+
 Tools that change or send data would need the user's confirmation, for the reason given in
 [decision 19](#19-tools-are-off-by-default-and-limited-by-flags).
+
+**Long transcripts could be sent in part.** Postponed, not rejected. Only the first question and a
+restart send the whole transcript, so the waste is smaller than it looks: an hour is very roughly
+15,000-40,000 tokens (an estimate, not measured). The idea:
+
+- Below a size limit, send everything, as now.
+- Above it, send about the last 15 minutes, and put the whole transcript in a file in the AI's folder.
+  Large updates would be cut the same way. This needs no tools of our own, but the transcript would be on
+  disk until Clear or quitting.
+- Tell the AI to read the whole file for summaries and decisions. Searching misses things, because of
+  recognition errors, word endings and mixed languages.
+- First measure tokens, delay and correct answers with transcripts of one and three hours, and check
+  whether Antigravity has a search tool that can be allowed safely.
 
 ## Decided against
 

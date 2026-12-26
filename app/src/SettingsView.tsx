@@ -5,6 +5,7 @@ import type { ChatSettings, Language, Mode, Provider, Settings } from "./api";
 import { CheckChat } from "./CheckChat";
 import { HotkeyField } from "./HotkeyField";
 import { windows } from "./platform";
+import { PromptsEditor } from "./PromptsEditor";
 import { providerOptions, providers } from "./providers";
 import { button, primaryButton, Select } from "./ui";
 
@@ -24,6 +25,7 @@ const tabs = [
   ["window", "Window"],
   ["speech", "Speech"],
   ["chat", "AI chat"],
+  ["prompts", "Prompts"],
   ["about", "About"],
 ] as const;
 
@@ -83,7 +85,9 @@ export function SettingsView({ settings, onOpacity, onRecordingHotkey, onSave, o
       onSubmit={(e) => {
         e.preventDefault();
         // The browser can't point at a field in a hidden tab, so show that tab first.
-        const invalid = e.currentTarget.querySelector<HTMLInputElement>("input:invalid");
+        const invalid = e.currentTarget.querySelector<HTMLInputElement | HTMLTextAreaElement>(
+          "input:invalid, textarea:invalid",
+        );
         if (!invalid) return onSave(draft);
         flushSync(() => setTab(invalid.closest<HTMLElement>("[data-tab]")!.dataset.tab as Tab));
         invalid.reportValidity();
@@ -288,6 +292,13 @@ export function SettingsView({ settings, onOpacity, onRecordingHotkey, onSave, o
         </label>
         {/* A new command or model needs a new test. */}
         <CheckChat key={`${chat.provider}\n${command}\n${model}`} settings={chat} />
+      </div>
+      <div {...panel("prompts")}>
+        <PromptsEditor
+          prompts={draft.quickPrompts}
+          onChange={(quickPrompts) => set({ quickPrompts })}
+          onRecordingHotkey={onRecordingHotkey}
+        />
       </div>
       <div {...panel("about")}>
         <About />

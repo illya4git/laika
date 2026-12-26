@@ -29,7 +29,18 @@ pub struct Settings {
     /// Attaches a screenshot to the next question. Empty for none.
     pub screenshot_hotkey: String,
     pub hide_from_capture: bool,
+    pub quick_prompts: Vec<QuickPrompt>,
     pub chat: ChatSettings,
+}
+
+/// A button that sends a prompt.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct QuickPrompt {
+    pub name: String,
+    pub prompt: String,
+    /// Empty for none.
+    pub hotkey: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -100,6 +111,40 @@ impl Default for ChatSettings {
     }
 }
 
+/// They name the language, because the chat's own prompt asks for the language of the question.
+fn default_quick_prompts() -> Vec<QuickPrompt> {
+    [
+        (
+            "Answer",
+            "Answer the last question that someone else asked in the meeting. Write only what I \
+             can say out loud, in the language of the meeting.",
+        ),
+        (
+            "Explain",
+            "Explain briefly and simply what is being discussed right now, in the language of \
+             the meeting.",
+        ),
+        (
+            "Questions",
+            "Suggest up to three good questions that I could ask now, in the language of the \
+             meeting.",
+        ),
+        (
+            "Summary",
+            "Summarise the meeting so far in its language: the main points, the decisions, and \
+             who has to do what.",
+        ),
+    ]
+    .into_iter()
+    .zip(1..)
+    .map(|((name, prompt), number)| QuickPrompt {
+        name: name.into(),
+        prompt: prompt.into(),
+        hotkey: format!("Ctrl+Alt+Shift+Digit{number}"),
+    })
+    .collect()
+}
+
 impl Default for Settings {
     fn default() -> Self {
         Self {
@@ -114,6 +159,7 @@ impl Default for Settings {
             hotkey: "Ctrl+Alt+Space".into(),
             screenshot_hotkey: "Ctrl+Alt+Shift+Space".into(),
             hide_from_capture: true,
+            quick_prompts: default_quick_prompts(),
             chat: ChatSettings::default(),
         }
     }
@@ -179,6 +225,13 @@ mod tests {
     }
 
     #[test]
+    fn removed_quick_prompts_stay_removed() {
+        let prompts = |json: &[u8]| Settings::parse(json).unwrap().quick_prompts;
+        assert_eq!(prompts(b"{}").len(), 4);
+        assert!(prompts(br#"{"quickPrompts":[]}"#).is_empty());
+    }
+
+    #[test]
     fn older_files_that_let_the_model_detect_the_language_still_do() {
         let old = br#"{"language":"uk","detectsLanguage":true}"#;
         assert_eq!(Settings::parse(old).unwrap().language, Language::Auto);
@@ -222,6 +275,7 @@ mod tests {
             "hotkey",
             "screenshotHotkey",
             "hideFromCapture",
+            "quickPrompts",
             "chat",
         ] {
             assert!(json.get(key).is_some(), "{key}");

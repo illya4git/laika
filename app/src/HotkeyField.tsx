@@ -11,7 +11,7 @@ const numpadSigns: Record<string, string> = {
 };
 
 /** Turns "Ctrl+Alt+KeyL" into "Ctrl+Alt+L", and "NumpadAdd" into "Numpad +". */
-const readable = (hotkey: string) =>
+export const readable = (hotkey: string) =>
   hotkey
     .replace(/(^|\+)(Key|Digit)/, "$1")
     .replace(/Numpad(\w+)$/, (_, key: string) => `Numpad ${numpadSigns[key] ?? key}`);
