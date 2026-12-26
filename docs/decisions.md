@@ -37,7 +37,7 @@ silent screenshots. We also can't maintain and test two systems.
 
 This replaced "Windows and Linux" in December 2026, along with decisions 21 (audio through the
 PulseAudio API) and 22 (a `.deb` package). Capturing audio did work on Linux. The overlay was never run
-there. The last commit with that code is `357b947`.
+there. The last commit with that code is `3115294`.
 
 **Revisit** if Linux desktops support such overlays and someone can maintain it, or when there's demand
 for macOS.
@@ -219,10 +219,20 @@ the program running in both. So Laika starts programs directly and refuses batch
 Laika launches the unmodified programs, and the user signs in to them themselves. Don't add a login to
 Laika, read or store tokens, or send one person's requests through another's plan.
 
-[Anthropic's terms](https://code.claude.com/docs/en/legal-and-compliance) rule those out. Being free
-and open source is no exemption. The terms also tell developers who build products to use API keys,
-so **ask Anthropic before publishing Laika with this feature**. This is our reading in December
-2026, not legal advice.
+[Anthropic's terms](https://code.claude.com/docs/en/legal-and-compliance) rule those out, but say that
+users may sign in to the unmodified Claude Code with their own subscription. Products may run it if it's
+unmodified, keeps all its sign-in methods, and each user pays for their own use. Laika does all three.
+The [help centre](https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-claude-plan)
+says that `claude -p` draws on the plan's normal limits.
+
+Two points stay unclear. The terms tell developers who build products to use API keys, and products that
+run Claude Code need Anthropic's Commercial Terms, which we haven't checked for a free tool.
+
+**We publish without asking first.** This replaced a plan to ask Anthropic before publishing, because
+nothing we found requires it. The README tells users that Laika isn't affiliated, and that their account
+could be affected. This is our reading in December 2026, not legal advice.
+
+**Revisit** if Anthropic objects or changes these terms. The chat could then need an API key.
 
 [Antigravity's terms](https://antigravity.google/terms) rule out the same things, but expressly allow
 running the unmodified program behind another interface.

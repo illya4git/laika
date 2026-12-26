@@ -8,7 +8,9 @@ It's an early prototype.
 
 ## What you need
 
-- **Windows 10 or 11.** Hiding from screen sharing needs Windows 10 version 2004 or later.
+- **Windows 10 or 11.** Hiding from screen sharing needs Windows 10 version 2004 or later. Laika also
+  needs Microsoft's [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/), which is part
+  of Windows 11 and already on most Windows 10 PCs.
 - **Headphones.** Without them, your microphone also picks up the other people.
 - **A speech-to-text server** with an OpenAI-style `/audio/transcriptions` endpoint, local or
   cloud. Laika is only a client and doesn't include one.
@@ -17,8 +19,13 @@ It's an early prototype.
   chat. Use the native installer: npm versions don't work with Laika. To read long PDFs page
   by page, Claude Code also needs `pdftoppm`. In WSL2, that's in Debian's `poppler-utils` package.
 
-There are no downloads yet, so you [build Laika yourself](docs/development.md), on Windows or
-Linux.
+## Get it
+
+Download `laika.exe` from the [latest release](https://github.com/illya4git/laika/releases/latest) and
+run it. There's nothing to install. To update, quit Laika and replace the file. Your settings stay.
+
+Laika isn't signed, so Windows may warn you the first time. If you trust the download, choose
+**More info > Run anyway**. You can also [build it yourself](docs/development.md), on Windows or Linux.
 
 ## Set it up
 
@@ -47,6 +54,9 @@ Laika isn't in the taskbar or tray. To quit, use the power button in the panel.
 
 ## Privacy
 
+**Tell people that you're transcribing them.** Laika doesn't, and in some places the law requires their
+consent.
+
 - **Audio** goes to the speech-to-text server you chose. This includes everything your PC plays.
 - **The transcript** goes to Claude Code or Antigravity only when you ask a question.
 - **Transcripts and chats** are kept in memory and are gone when you close Laika. Antigravity also saves
@@ -62,6 +72,13 @@ Laika isn't in the taskbar or tray. To quit, use the power button in the panel.
 - **Files** that you attach to a question, or add under Context, are copied for the AI. Copies of
   attachments are deleted after Clear, and all others when Laika quits. The AI can't read other files or run commands, unless you allow all tools in Settings.
 
+## Claude and Antigravity
+
+Laika isn't made, endorsed or supported by Anthropic or Google. The chat runs the Claude Code or
+Antigravity on your PC, signed in by you, and uses your plan. Laika never handles your password or tokens. Your agreement
+with Anthropic or Google applies, and they decide what it allows. If they object to this kind of use, it
+could affect your account.
+
 ## Documentation
 
 | Document | Read it to find out |
@@ -69,6 +86,10 @@ Laika isn't in the taskbar or tray. To quit, use the power button in the panel.
 | [Architecture](docs/architecture.md) | How Laika works, and where each part lives in the code |
 | [Decisions](docs/decisions.md) | Why it works that way, and what would change our minds |
 | [Development](docs/development.md) | How to build, run, test and change it |
+
+## Licence
+
+Laika's code is under the [MIT licence](LICENSE). The app icon isn't: it keeps its author's terms.
 
 ## Credits
 
