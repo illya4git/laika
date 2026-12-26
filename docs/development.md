@@ -32,7 +32,7 @@ terms.
 
 ## Build from Windows
 
-This should work, but nobody has tried it yet. You need Node, Rust
+This works on GitHub, but nobody has tried it on a PC yet. You need Node, Rust
 with the MSVC toolchain, and Visual Studio Build Tools with "Desktop development with C++". Use a
 separate clone on a Windows drive, because `node_modules` can't be shared with WSL2.
 
@@ -68,17 +68,25 @@ cargo xwin test -p laika --bins --no-run --target x86_64-pc-windows-msvc
 There are no automated UI tests. After changing the window, check by hand that the bar's buttons work
 while it's collapsed: hidden content has covered them before.
 
-### On GitHub
+## Release a version
 
-`.github/workflows/ci.yml` is off for now: it never runs by itself. You can start it by hand from the
-repository's Actions tab, once it's on `main`. It has two jobs:
+A release is a single portable `laika.exe`. The version is only in the root `Cargo.toml`, and About
+shows it. While it starts with 0, raise the last number for fixes and the middle one for anything else.
 
-| Job | What it does |
-|---|---|
-| Linux | Formatting, lints and tests of `core`, and the UI's type check |
-| Windows | Lints and tests of the app, and a release build. `laika.exe` is kept for 14 days as `laika-windows`. |
+1. Run the [checks](#checks). GitHub runs the tests, but not the formatting or lints.
+2. Change `version` in `Cargo.toml`, and run `cargo check -p laika-core` to update `Cargo.lock`.
+3. Commit both as "Release 0.2.0", and push `main`.
+4. Push the tag: `git tag v0.2.0 && git push origin v0.2.0`.
+5. `.github/workflows/release.yml` builds and tests the app, and drafts a release with the commit titles
+   since the last tag. It stops if the tag and version differ.
+6. Edit the notes, and try the draft's `laika.exe` on Windows: the overlay, real audio, and hiding from
+   capture. Then publish it.
 
-It can't check the overlay, real audio or hiding from capture. Try those by hand on Windows.
+If something is wrong before publishing, delete the draft and the tag, and tag again. Afterwards,
+release the next version instead, so that one version never means two programs.
+
+To try the build without a release, start the workflow by hand from the repository's Actions tab. The
+program is kept there for 14 days, as `laika`.
 
 ## Try parts on their own
 

@@ -44,7 +44,7 @@ separate programs that the user provides.
 | `app/src-tauri/src/overlay/system.rs` | Cuts the window down to the bar, and keeps it out of the taskbar |
 | `app/src-tauri/src/settings.rs` | Loads and saves settings, and holds their defaults |
 | `app/src-tauri/src/main.rs` | The commands that the UI can call |
-| `app/src-tauri/tauri.conf.json` | The window and packaging. |
+| `app/src-tauri/tauri.conf.json` | The window, and the program's name and icon. |
 | `app/src/api.ts` | The UI's typed side of those commands |
 | `app/src/lines.ts` | Keeps transcript lines in spoken order |
 | `app/src/chat-message.ts` | Builds the text sent to the AI for each question |
@@ -55,7 +55,7 @@ separate programs that the user provides.
 | `app/src/*.tsx` | The parts of the window |
 | `scripts/licenses.mjs` | Collects the licences shown in Settings > About, with each UI build |
 | `scripts/wsl.sh` | Builds the app in WSL2 and launches it on Windows |
-| `.github/workflows/ci.yml` | Checks and a Windows build on GitHub, only started by hand |
+| `.github/workflows/release.yml` | Builds the app on GitHub and drafts a release for each version tag |
 | `app/src/styles.css` | Tailwind's theme, and the styles that classes can't express |
 
 Two boundaries matter:

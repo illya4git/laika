@@ -10,7 +10,7 @@ on one PC (RTX 3080, i5-13400), and are only a rough guide.
 
 - Platform: [1 Windows only](#1-windows-only) · [2 Tauri](#2-tauri-with-rust-and-react) ·
   [3 Building](#3-build-from-linux-or-windows) · [4 Repository layout](#4-repository-layout) ·
-  [34 CI](#34-github-checks-only-run-by-hand)
+  [34 Releases](#34-a-version-tag-drafts-a-portable-release)
 - Speech: [5 Client only](#5-laika-is-only-a-client) · [6 One API](#6-one-openai-style-api-for-local-and-cloud) ·
   [7 No default model](#7-no-default-model) · [8 Languages](#8-the-user-says-whether-the-model-detects-the-language) ·
   [9 Word by word](#9-word-by-word-by-transcribing-again) · [10 Speech detection](#10-local-speech-detection-in-pure-rust)
@@ -55,7 +55,7 @@ We stay on Tauri 2, because version 3 was still an alpha.
 
 Development happens in WSL2, so the app is cross-compiled there with `cargo-xwin`, and launched on
 Windows. Nothing in the build itself needs WSL2. Building on Windows uses the normal
-tools, but hasn't been tried yet. `core` still runs on Linux, which keeps its tests fast.
+tools, and releases are built that way on GitHub. `core` still runs on Linux, which keeps its tests fast.
 
 ### 4. Repository layout
 
@@ -65,16 +65,23 @@ use it without a window. The compiler also enforces that boundary.
 All Node files stay in `app`, which follows Tauri's standard layout. The root holds only the Rust
 workspace, so both crates share one lockfile and one build folder.
 
-### 34. GitHub checks only run by hand
+### 34. A version tag drafts a portable release
 
-There's a workflow for GitHub Actions, but it doesn't run on each change. One maintainer who runs the
-checks before committing gains little from that. The plan is to automate releases first.
+Pushing a tag builds the app on GitHub. The release stays a draft, because nothing automated can test
+the overlay, real audio or hiding from capture.
 
-The app's tests only run on Windows, and some of `core`'s only on Linux, so there's a job for each. The
-Windows one also builds the app, which tests building without WSL2.
+- **Portable, without an installer.** It's one file to download and replace. WebView2 has to be there
+  already, which it is on Windows 11 and most Windows 10 PCs.
+- **No checks on each change.** One maintainer who runs them before committing gains little. This
+  replaced a workflow with separate jobs for Linux and Windows, which took 25 minutes and compiled the
+  dependencies three times. Six of `core`'s tests need a Unix shell, so they only run on Linux.
+- **The tests use the release build's settings**, so they reuse most of its dependencies.
+- **No cache.** Each version changes `Cargo.lock`, so it would rarely match, and saving it took minutes.
+- **Only the job that makes the draft can write to the repository.** The build runs code from hundreds
+  of dependencies.
 
-**Revisit** when setting up releases, which could be built from a version tag, or when others
-contribute. Windows may warn about downloads that aren't signed.
+**Revisit** checks on each change when others contribute. Before sharing releases widely, consider
+signing them, because Windows may warn about unsigned downloads.
 
 ## Speech
 
