@@ -4,7 +4,6 @@ import { About } from "./About";
 import type { ChatSettings, Language, Mode, Provider, Settings } from "./api";
 import { CheckChat } from "./CheckChat";
 import { HotkeyField } from "./HotkeyField";
-import { windows } from "./platform";
 import { PromptsEditor } from "./PromptsEditor";
 import { providerOptions, providers } from "./providers";
 import { button, primaryButton, Select } from "./ui";
@@ -131,23 +130,16 @@ export function SettingsView({ settings, onOpacity, onRecordingHotkey, onSave, o
             }}
           />
         </label>
-        {windows ? (
-          <label className="check">
-            <input
-              type="checkbox"
-              className="accent-accent"
-              checked={draft.hideFromCapture}
-              onChange={(e) => set({ hideFromCapture: e.target.checked })}
-            />
-            Hide from screenshots and screen sharing
-            <small>The window for choosing files still shows.</small>
-          </label>
-        ) : (
-          <p className="mb-3.5 text-warn">
-            On Linux, Laika can't hide from screenshots and screen sharing. Others can see it when
-            you share your screen.
-          </p>
-        )}
+        <label className="check">
+          <input
+            type="checkbox"
+            className="accent-accent"
+            checked={draft.hideFromCapture}
+            onChange={(e) => set({ hideFromCapture: e.target.checked })}
+          />
+          Hide from screenshots and screen sharing
+          <small>The window for choosing files still shows.</small>
+        </label>
         <hr />
         <label>
           Hotkey to open and close the panel
@@ -158,19 +150,17 @@ export function SettingsView({ settings, onOpacity, onRecordingHotkey, onSave, o
           />
           <small>Click here and press the keys. Backspace turns it off.</small>
         </label>
-        {windows && (
-          <label>
-            Hotkey to attach a screenshot
-            <HotkeyField
-              value={draft.screenshotHotkey}
-              onChange={(screenshotHotkey) => set({ screenshotHotkey })}
-              onRecording={onRecordingHotkey}
-            />
-            <small>
-              Adds the screen that the mouse is on to your next question, without opening Laika.
-            </small>
-          </label>
-        )}
+        <label>
+          Hotkey to attach a screenshot
+          <HotkeyField
+            value={draft.screenshotHotkey}
+            onChange={(screenshotHotkey) => set({ screenshotHotkey })}
+            onRecording={onRecordingHotkey}
+          />
+          <small>
+            Adds the screen that the mouse is on to your next question, without opening Laika.
+          </small>
+        </label>
       </div>
       <div {...panel("speech")}>
         <label>

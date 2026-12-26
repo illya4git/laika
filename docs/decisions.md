@@ -8,14 +8,13 @@ on one PC (RTX 3080, i5-13400), and are only a rough guide.
 
 **Contents**
 
-- Platform: [1 Windows and Linux](#1-windows-and-linux) · [2 Tauri](#2-tauri-with-rust-and-react) ·
-  [3 Building from WSL2](#3-build-for-windows-from-wsl2) · [4 Repository layout](#4-repository-layout) ·
-  [22 Debian package](#22-linux-gets-a-deb-package)
+- Platform: [1 Windows only](#1-windows-only) · [2 Tauri](#2-tauri-with-rust-and-react) ·
+  [3 Building](#3-build-from-linux-or-windows) · [4 Repository layout](#4-repository-layout) ·
+  [34 CI](#34-github-checks-only-run-by-hand)
 - Speech: [5 Client only](#5-laika-is-only-a-client) · [6 One API](#6-one-openai-style-api-for-local-and-cloud) ·
   [7 No default model](#7-no-default-model) · [8 Languages](#8-the-user-says-whether-the-model-detects-the-language) ·
   [9 Word by word](#9-word-by-word-by-transcribing-again) · [10 Speech detection](#10-local-speech-detection-in-pure-rust)
-- Audio: [11 Two streams](#11-two-separate-streams) · [12 Headphones](#12-headphones-are-assumed) ·
-  [21 PulseAudio API](#21-linux-audio-goes-through-the-pulseaudio-api)
+- Audio: [11 Two streams](#11-two-separate-streams) · [12 Headphones](#12-headphones-are-assumed)
 - Data: [13 Nothing saved](#13-transcripts-and-chats-arent-saved) · [14 Plain-text settings](#14-settings-are-plain-text)
 - Chat: [15 Claude Code](#15-the-chat-runs-the-users-claude-code) · [16 Logins](#16-laika-never-touches-the-logins) ·
   [17 Processes](#17-one-process-per-conversation) · [18 Prompt](#18-the-users-prompt-is-the-system-prompt) ·
@@ -30,13 +29,18 @@ on one PC (RTX 3080, i5-13400), and are only a rough guide.
 
 ## Platform
 
-### 1. Windows and Linux
+### 1. Windows only
 
-Capturing PC audio needs separate code on each system. This lives in `audio/windows.rs` and
-`audio/linux.rs`, behind the same few functions. Linux support is for Debian with KDE Plasma or GNOME
-first, as a `.deb` package. It replaces "Windows first", when only Windows was supported.
+The features that make Laika useful in a call depend on Windows. Linux has no way for an app to hide
+from screen sharing, and Wayland doesn't let one place its window, stay on top, take a hotkey or take
+silent screenshots. We also can't maintain and test two systems.
 
-**Revisit** when there's demand for macOS.
+This replaced "Windows and Linux" in December 2026, along with decisions 21 (audio through the
+PulseAudio API) and 22 (a `.deb` package). Capturing audio did work on Linux. The overlay was never run
+there. The last commit with that code is `357b947`.
+
+**Revisit** if Linux desktops support such overlays and someone can maintain it, or when there's demand
+for macOS.
 
 ### 2. Tauri, with Rust and React
 
@@ -47,11 +51,11 @@ first, as a `.deb` package. It replaces "Windows first", when only Windows was s
 
 We stay on Tauri 2, because version 3 was still an alpha.
 
-### 3. Build for Windows from WSL2
+### 3. Build from Linux or Windows
 
-A Tauri app built normally inside WSL2 is a Linux app, which can't hear Windows audio. So WSL2
-cross-compiles the Windows app with `cargo-xwin` and launches it on Windows. Building on Windows
-should also work, but hasn't been tried yet.
+Development happens in WSL2, so the app is cross-compiled there with `cargo-xwin`, and launched on
+Windows. Nothing in the build itself needs WSL2. Building on Windows uses the normal
+tools, but hasn't been tried yet. `core` still runs on Linux, which keeps its tests fast.
 
 ### 4. Repository layout
 
@@ -61,15 +65,16 @@ use it without a window. The compiler also enforces that boundary.
 All Node files stay in `app`, which follows Tauri's standard layout. The root holds only the Rust
 workspace, so both crates share one lockfile and one build folder.
 
-### 22. Linux gets a `.deb` package
+### 34. GitHub checks only run by hand
 
-Debian is the first target, and `apt` installs the libraries that Laika needs. An installed menu
-entry is also how Wayland desktops find the window's icon.
+There's a workflow for GitHub Actions, but it doesn't run on each change. One maintainer who runs the
+checks before committing gains little from that. The plan is to automate releases first.
 
-Flatpak and AppImage were left out for now. Flatpak's sandbox would complicate starting the user's
-Claude Code and capturing PC audio.
+The app's tests only run on Windows, and some of `core`'s only on Linux, so there's a job for each. The
+Windows one also builds the app, which tests building without WSL2.
 
-**Revisit** when people on other distributions want Laika.
+**Revisit** when setting up releases, which could be built from a version tag, or when others
+contribute. Windows may warn about downloads that aren't signed.
 
 ## Speech
 
@@ -165,17 +170,6 @@ The streams start and end separately, so lines are ordered by the time of day.
 There's no echo cancellation. **Revisit** if people use Laika with speakers. Windows has a built-in
 option to try first.
 
-### 21. Linux audio goes through the PulseAudio API
-
-One backend covers PipeWire and plain PulseAudio, on any desktop, with Wayland or X11. Outputs have
-monitor sources, so PC audio needs no screen-sharing prompt. The server also converts the audio.
-Laika asks for 40 ms deliveries, because the server's default can add seconds of delay.
-
-PipeWire's own API would leave out plain PulseAudio systems, and its Rust crate needs `libclang` to
-build.
-
-**Revisit** for a sandboxed package such as Flatpak, where access to monitors may differ.
-
 ## Data
 
 ### 13. Transcripts and chats aren't saved
@@ -188,7 +182,7 @@ is up to them.
 ### 14. Settings are plain text
 
 The API key is stored unencrypted, to keep the prototype simple. **Revisit** before a public
-release. Windows Credential Manager and the Secret Service on Linux are the obvious places.
+release. Windows Credential Manager is the obvious place.
 
 ## Chat
 
@@ -199,18 +193,15 @@ WSL2, the first words of an answer usually arrive in 1–3 seconds.
 
 Calling a model API directly would be simpler, and is [planned](#planned) for later.
 
-The command is editable. On Windows it defaults to the native `claude`, which is the simplest setup
+The command is editable. It defaults to the native `claude`, which is the simplest setup
 for users. This replaced a default that went through WSL2. A command that starts with `wsl` still
 works, so older settings keep working.
 
-**npm installs on Windows aren't supported.** npm puts a script, `claude.cmd`, on the path instead of
+**npm installs aren't supported.** npm puts a script, `claude.cmd`, on the path instead of
 a program. In a test, `cmd` dropped everything after the first line of the prompt without an error,
 including the option that turns tools off. PowerShell tried to run the prompt as code. Stop also left
-the program running in both. So Laika starts programs directly on Windows and refuses batch files.
+the program running in both. So Laika starts programs directly and refuses batch files.
 **Revisit** if people ask for it: npm's package contains a real `claude.exe` that Laika could look up.
-
-On Linux it goes through a login shell, because Claude Code is often installed outside the path that
-apps started from the menu get.
 
 ### 16. Laika never touches the logins
 
@@ -315,7 +306,6 @@ nothing, and Laika itself isn't in the picture while it's hidden from capture.
   own tools.
 - **Copied with GDI**, the oldest way. The newer Windows.Graphics.Capture can draw a border around the
   screen while it works.
-- **Windows only.** On Wayland, apps have to ask through the desktop, which usually shows a window.
 
 ### 33. Quick prompts send at once
 
@@ -341,19 +331,11 @@ visible while Laika runs, so there's nothing to bring back and no doubt whether 
 - **Translucent without blur.** Windows' acrylic blur looked like a solid background.
 - **Dark only**, because light translucent panels are hard to read over other windows.
 
-On Linux, Laika runs through XWayland, because Wayland doesn't let an app place its window, keep it on
-top or take a hotkey. Setting `GDK_BACKEND` overrides this.
-
-**Revisit** when Wayland desktops, including GNOME, support overlays for normal apps.
-
 ### 24. Hidden from screen capture, the taskbar and the tray
 
 Laika shows private notes, so it shouldn't appear when the user shares their screen. Windows leaves
 protected windows out of captures. Dropdowns and tooltips are separate windows there, but tests showed
 that they're protected too. A setting turns this off, for example to report a bug with a screenshot.
-
-Linux has no way for an app to ask for this, so Settings says that Laika is visible there.
-**Revisit** when desktops offer one: KDE Plasma has a manual option since 6.6.
 
 Only one Laika can run at a time. Two bars would transcribe the same call twice and compete for the
 hotkey.
@@ -397,12 +379,7 @@ Laika's code can't cover the icon. We keep it in the repository anyway, knowing 
 
 1. **An interactive transcript**, where the user can select and highlight parts of what was said. What
    highlighting should do is still open. The compact rows were chosen with this in mind.
-2. **A polished `.deb` package**, before sharing it:
-   - declare the minimum `libc6`, so `apt` refuses systems that are too old
-   - add a licence file, once a licence is chosen, and a maintainer with a name and email
-   - add a long description and a changelog, and strip debug symbols
-   - consider an `apt` repository, because there are no automatic updates
-3. **An OpenAI-style chat API**, for API keys and local models. Much later.
+2. **An OpenAI-style chat API**, for API keys and local models. Much later.
 
 ## Possible, not decided
 

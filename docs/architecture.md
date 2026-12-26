@@ -38,14 +38,13 @@ separate programs that the user provides.
 | `core/src/chat/claude.rs`, `antigravity.rs` | What differs between them: options, messages and the login check |
 | `core/src/files.rs` | Keeps copies of the context files and attachments that the user gives the AI |
 | `app/src-tauri/src/audio/mod.rs` | Captures the microphone and PC audio: retries and silence |
-| `app/src-tauri/src/audio/windows.rs`, `linux.rs` | Open and read the devices on each system |
+| `app/src-tauri/src/audio/system.rs` | Opens and reads the devices |
 | `app/src-tauri/src/overlay/mod.rs` | The floating window: its place on the screen, opening and closing, and the hotkeys |
-| `app/src-tauri/src/screenshot.rs` | Takes a picture of the screen, on Windows |
-| `app/src-tauri/src/overlay/windows.rs`, `linux.rs` | Cut the window down to the bar on each system |
+| `app/src-tauri/src/screenshot.rs` | Takes a picture of the screen |
+| `app/src-tauri/src/overlay/system.rs` | Cuts the window down to the bar, and keeps it out of the taskbar |
 | `app/src-tauri/src/settings.rs` | Loads and saves settings, and holds their defaults |
 | `app/src-tauri/src/main.rs` | The commands that the UI can call |
-| `app/src-tauri/tauri.conf.json` | The window and packaging. `tauri.linux.conf.json` overrides it on Linux. |
-| `app/src-tauri/laika.desktop` | Template for the Linux menu entry |
+| `app/src-tauri/tauri.conf.json` | The window and packaging. |
 | `app/src/api.ts` | The UI's typed side of those commands |
 | `app/src/lines.ts` | Keeps transcript lines in spoken order |
 | `app/src/chat-message.ts` | Builds the text sent to the AI for each question |
@@ -55,6 +54,8 @@ separate programs that the user provides.
 | `app/src/App.tsx` | Ties these together: Clear, Undo, Settings and Quit |
 | `app/src/*.tsx` | The parts of the window |
 | `scripts/licenses.mjs` | Collects the licences shown in Settings > About, with each UI build |
+| `scripts/wsl.sh` | Builds the app in WSL2 and launches it on Windows |
+| `.github/workflows/ci.yml` | Checks and a Windows build on GitHub, only started by hand |
 | `app/src/styles.css` | Tailwind's theme, and the styles that classes can't express |
 
 Two boundaries matter:
@@ -71,17 +72,11 @@ separate Start or Stop.
 
 ### 1. Capture
 
-Laika asks the system for mono 16 kHz audio from the default microphone and the default output:
-
-| System | API | PC audio comes from |
-|---|---|---|
-| Windows | WASAPI | the output device in loopback mode |
-| Linux | PulseAudio, which PipeWire also provides | the output's monitor source |
+Laika asks Windows, through WASAPI, for mono 16 kHz audio from the default microphone and the default
+output. The output device is opened in loopback mode, which records what it plays.
 
 - Windows sends no data while nothing plays. After 200 ms, the gap is filled with silence, so
   phrases still end and times stay right.
-- On Linux, a monitor source is never used as the microphone. Some servers offer one when there's no
-  microphone.
 - The default device is checked every 2 seconds, and capture reopens if it changed.
 - Muting closes the device and ends the stream. Its last phrase is still transcribed.
 
@@ -219,7 +214,7 @@ files. If the clipboard also has text, only the text is pasted. Attachments belo
 
 - The UI reads the file and sends its bytes to `attach` right away. Rust saves them in `attachments`,
   inside the folder where the AI runs, and returns the path. Removing one before sending deletes it.
-- **Screenshots, on Windows:** the camera button or a second hotkey takes a picture of the whole screen
+- **Screenshots:** the camera button or a second hotkey takes a picture of the whole screen
   that the mouse is on, and attaches it like any other file. It's named after the time. The hotkey
   leaves the panel as it is.
 - Pictures are shown as thumbnails, from the UI's own copy in memory.
@@ -234,7 +229,7 @@ files. If the clipboard also has text, only the text is pasted. Attachments belo
 | Only read the added files | `--tools Read,Grep,Glob`, `--setting-sources ""` |
 | All tools | `--tools default`, `--permission-mode auto` |
 
-The default command is `claude` on Windows. On Linux it goes through a login shell. If the user enters
+The default command is `claude`. If the user enters
 a command that starts with `wsl`, the folder's Windows path is translated to a WSL one.
 
 ### Antigravity's options
@@ -267,7 +262,7 @@ About.
 
 - **The window never changes size**, even if it's higher than the screen. Windows would limit it, so
   Laika sets the size in a way that skips the limit. It has room for the panel and 240 pixels above it. Everything
-  around the bar or panel is cut off, so clicks there reach the apps below. Windows uses a window region, and Linux an input shape.
+  around the bar or panel is cut off, so clicks there reach the apps below. This uses a window region.
 - **Opening:** Rust moves the window so that the panel fits on the screen, and returns where the bar
   is now inside it. The UI draws the bar there, then animates it to full size.
 - **Closing:** the UI animates first, and then Rust cuts the window.
@@ -275,18 +270,13 @@ About.
   grows upwards by their height, so nothing else moves. If the screen ends there, the window moves
   down until they're gone.
 - **Before a file picker opens**, a notice warns that others can see it, if Laika is hidden from
-  capture. That's only possible on Windows.
+  capture.
 - **While collapsed, the hidden content is `inert`.** Otherwise it would cover the bar's buttons.
 - **Only one Laika runs at a time.** Starting it again opens the panel of the one that's running.
 - **Position:** the bar starts at the bottom centre. Its last place is saved in `position.json`, next
   to the settings, and ignored if that screen is gone.
-
-| | Windows | Linux |
-|---|---|---|
-| Hidden from screenshots and screen sharing | yes, from Windows 10 2004 | no |
-| Kept out of the taskbar and Alt+Tab | yes, as a tool window | asks the desktop to |
-| Screenshots for the AI | yes | no |
-| Placing, on top, hotkey | yes | through XWayland |
+- **Hidden:** Windows leaves the window out of screenshots and screen sharing, from Windows 10 version
+  2004. As a tool window, it's also kept out of the taskbar and Alt+Tab.
 
 ### Clear and Undo
 
@@ -323,21 +313,18 @@ Answers are rendered as Markdown without links or images.
 - There's no length limit on what goes to the AI, so long meetings use more of the user's plan.
 - A stopped answer is passed on to the next process as if it were complete.
 - Laika remembers one server at a time.
-- On Windows, only Claude Code in WSL2 has been tested, not the native one that's now the default.
-  Antigravity has been tried on Linux, and started through `wsl.exe`, but not from the app on Windows.
+- Only Claude Code in WSL2 has been tested, not the native one that's now the default. Antigravity has
+  been started through `wsl.exe`, but not from the app.
 - Antigravity saves its chats on disk, and Laika leaves them there.
 - The user's global Antigravity hooks also run for Laika's chats.
 - Antigravity can also read files in the system's temporary folder.
 - Claude Code needs `pdftoppm`, from `poppler-utils`, to read a long PDF page by page. Without it, it
   loads the PDF whole, which uses much more of the user's plan, or may miss pages.
-- On Linux, the overlay window has only been type-checked, never run. Before it, Laika had been tried
-  on Debian 13 with KDE Plasma on Wayland, not on GNOME or with plain PulseAudio.
 - The windows for choosing files aren't hidden from screen sharing. Laika only warns about it.
 - If Laika isn't hidden from capture, it's in its own screenshots.
 - After the screenshot hotkey, nothing shows that it worked until the panel is open.
 - Attachments pass through memory, so very large files are better added as context.
-- Pasting attachments has only been tested in Chromium, not in the app. On Linux, copied files may be
-  pasted as text.
+- Pasting attachments has only been tested in Chromium, not in the app.
 - The panel's size is fixed.
 - A few libraries don't ship their licence text, so About shows only the licence's name and a link.
   `npm run licenses -- --verbose` lists them.

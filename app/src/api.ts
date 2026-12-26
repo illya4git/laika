@@ -16,7 +16,7 @@ export type Settings = {
   opacity: number;
   /** Such as "Ctrl+Alt+Space". Empty for none. */
   hotkey: string;
-  /** Also like that. Only used on Windows. */
+  /** Also like that. */
   screenshotHotkey: string;
   hideFromCapture: boolean;
   quickPrompts: QuickPrompt[];
@@ -102,7 +102,7 @@ export const attach = (name: string, contents: ArrayBuffer) =>
   invoke<string>("attach", contents, { headers: { name: encodeURIComponent(name) } });
 export const detach = (path: string) => invoke<void>("detach", { path });
 
-/** A PNG of the screen that the mouse is on. Only works on Windows. */
+/** A PNG of the screen that the mouse is on. */
 export const screenshot = () => invoke<ArrayBuffer>("screenshot");
 
 export type Account = { email: string | null; plan: string | null; expiresAt: string | null };

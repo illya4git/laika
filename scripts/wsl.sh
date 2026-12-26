@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
-# Cross-compile Laika for Windows from WSL2 and launch it on Windows.
+# Build Laika in WSL2 and launch it on Windows. To only build it, use `npm run linux:build`.
 #   dev    debug build with UI hot reload (restart after changing Rust code)
-#   build  release .exe with the UI bundled in
-#   run    build, then launch it
+#   run    release build with the UI bundled in
 set -euo pipefail
 cd "$(dirname "$0")/.."
 target=x86_64-pc-windows-msvc
@@ -18,10 +17,6 @@ launch() {
   (cd "$dir" && "./$2")
 }
 
-build() {
-  (cd app && npx tauri build --no-bundle --runner cargo-xwin --target "$target")
-}
-
 case "${1:-}" in
   dev)
     cargo xwin build -p laika --target "$target"
@@ -34,10 +29,9 @@ case "${1:-}" in
     done
     launch "target/$target/debug/laika.exe" laika-debug.exe
     ;;
-  build) build ;;
   run)
-    build
+    (cd app && npm run linux:build)
     launch "target/$target/release/laika.exe" laika.exe
     ;;
-  *) echo "Usage: $0 dev|build|run" >&2; exit 2 ;;
+  *) echo "Usage: $0 dev|run" >&2; exit 2 ;;
 esac

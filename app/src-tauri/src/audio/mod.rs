@@ -1,9 +1,7 @@
 //! Captures the microphone and system audio.
 //!
-//! This file has the parts that every system shares. `system` opens the devices.
+//! This file handles retries and silence. `system` opens the devices.
 
-#[cfg_attr(windows, path = "windows.rs")]
-#[cfg_attr(target_os = "linux", path = "linux.rs")]
 mod system;
 
 use std::{

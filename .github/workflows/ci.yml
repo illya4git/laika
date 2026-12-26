@@ -1,0 +1,68 @@
+name: CI
+
+# Off for now: it only runs when started by hand. To run it on each change, add:
+#   push:
+#     branches: [main]
+#   pull_request:
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Some of core's tests need a Unix shell, so they only run here.
+  core:
+    name: Core and UI types
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt
+      - run: cargo fmt --all --check
+      - run: cargo clippy --locked -p laika-core --all-targets -- -D warnings
+      - run: cargo test --locked -p laika-core
+      - run: npm ci
+        working-directory: app
+      - run: npm run typecheck
+        working-directory: app
+
+  app:
+    name: Windows app
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: rustup toolchain install stable --profile minimal --component clippy
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: windows-${{ hashFiles('Cargo.lock') }}
+      - run: npm ci
+        working-directory: app
+      - run: cargo clippy --locked -p laika --all-targets -- -D warnings -A linker_messages
+      - run: cargo test --locked -p laika
+      - run: npm run win:build
+        working-directory: app
+      - uses: actions/upload-artifact@v7
+        with:
+          name: laika-windows
+          path: target/release/laika.exe
+          if-no-files-found: error
+          retention-days: 14

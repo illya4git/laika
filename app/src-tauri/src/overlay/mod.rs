@@ -3,10 +3,8 @@
 //! The window always has room for the panel and for notices above it. Everything that isn't in use
 //! is cut off, so clicks there reach the apps below. Resizing the window instead made it flicker.
 //!
-//! This file has the parts that every system shares. `system` does the cutting.
+//! This file decides where everything goes. `system` does the cutting.
 
-#[cfg_attr(windows, path = "windows.rs")]
-#[cfg_attr(target_os = "linux", path = "linux.rs")]
 mod system;
 
 use std::{collections::HashSet, fs, path::PathBuf, sync::Mutex};
@@ -150,11 +148,6 @@ fn restore_size(window: &WebviewWindow) -> tauri::Result<()> {
     let scale = window.scale_factor()?;
     let height = physical(PANEL.1, scale) + physical(HEADROOM, scale);
     system::restore_size(window, physical(PANEL.0, scale), height)
-}
-
-/// Runs before anything else, because some choices can't be changed later.
-pub fn prepare() {
-    system::prepare();
 }
 
 fn position_path(app: &AppHandle) -> tauri::Result<PathBuf> {

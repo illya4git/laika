@@ -78,26 +78,17 @@ struct OldChat {
     tools: Option<String>,
 }
 
-/// Linux needs a login shell to find the program when Laika starts from the app menu.
-fn default_command(program: &str) -> String {
-    if cfg!(windows) {
-        program.into()
-    } else {
-        format!(r#"bash -lc 'exec {program} "$@"' {program}"#)
-    }
-}
-
 impl Default for ChatSettings {
     fn default() -> Self {
         Self {
             provider: Provider::Claude,
             claude: ProgramSettings {
-                command: default_command("claude"),
+                command: "claude".into(),
                 model: "sonnet".into(),
                 effort: String::new(),
             },
             antigravity: ProgramSettings {
-                command: default_command("agy"),
+                command: "agy".into(),
                 model: "gemini-helium".into(),
                 effort: String::new(),
             },

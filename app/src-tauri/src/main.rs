@@ -221,7 +221,6 @@ fn stop_chat(state: State<ChatState>) {
 }
 
 fn main() {
-    overlay::prepare();
     tauri::Builder::default()
         // First, so that a second Laika quits before it does anything else.
         .plugin(overlay::single_instance())

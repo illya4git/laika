@@ -3,7 +3,6 @@ import * as api from "./api";
 import type { Settings, Speaker } from "./api";
 import { AppRow } from "./AppRow";
 import { Chat } from "./Chat";
-import { windows } from "./platform";
 import { SettingsView } from "./SettingsView";
 import { Transcript } from "./Transcript";
 import { button, primaryButton } from "./ui";
@@ -21,7 +20,7 @@ const streamSettings = (s: Settings) =>
 
 const hotkeysOf = (s: Settings): api.Hotkey[] => [
   { keys: s.hotkey, action: "panel" },
-  { keys: windows ? s.screenshotHotkey : "", action: "screenshot" },
+  { keys: s.screenshotHotkey, action: "screenshot" },
   ...s.quickPrompts.map((p, i) => ({ keys: p.hotkey, action: `prompt ${i}` as const })),
 ];
 
@@ -142,7 +141,7 @@ export function App() {
 
   /** Pickers are the system's own windows, which Laika can't hide. */
   function pick(open: () => void) {
-    if (windows && settings?.hideFromCapture) setPicking(() => open);
+    if (settings?.hideFromCapture) setPicking(() => open);
     else open();
   }
 

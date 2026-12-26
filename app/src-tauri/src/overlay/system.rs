@@ -12,8 +12,6 @@ use windows::Win32::{
 
 use super::{physical, Bar};
 
-pub fn prepare() {}
-
 /// Windows limits a window to about the screen's height, which is too low for the headroom on small
 /// or strongly scaled screens. Without the "changing" message, that limit isn't applied.
 pub fn restore_size(window: &WebviewWindow, width: i32, height: i32) -> tauri::Result<()> {

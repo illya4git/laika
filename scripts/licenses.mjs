@@ -37,7 +37,9 @@ function crates() {
 }
 
 function modules() {
-  const folders = run(app, "npm", "ls", "--omit=dev", "--all", "--parseable").trim().split("\n").slice(1);
+  // On Windows, `npm` is a script that Node can't start directly.
+  const folders = run(app, process.execPath, process.env.npm_execpath, "ls", "--omit=dev", "--all",
+    "--parseable").trim().split("\n").slice(1);
   // A development tool, but its base styles are in the app.
   folders.push(join(app, "node_modules/tailwindcss"));
   return folders

@@ -13,7 +13,6 @@ import { Attachments } from "./Attachments";
 import type { Message } from "./chat-message";
 import { ContextPane } from "./ContextPane";
 import { readable } from "./HotkeyField";
-import { windows } from "./platform";
 import { effortOptions, providers } from "./providers";
 import { IconButton, Select } from "./ui";
 import { useAttachments, type Attachment } from "./useAttachments";
@@ -277,16 +276,14 @@ export function Chat({
               e.target.value = "";
             }}
           />
-          {windows && (
-            <IconButton
-              icon={Camera}
-              label="Attach a screenshot"
-              onClick={() => {
-                void capture();
-                field.current?.focus();
-              }}
-            />
-          )}
+          <IconButton
+            icon={Camera}
+            label="Attach a screenshot"
+            onClick={() => {
+              void capture();
+              field.current?.focus();
+            }}
+          />
           <IconButton
             icon={Paperclip}
             label="Attach files"

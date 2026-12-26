@@ -1,6 +1,6 @@
 # <img src="app/src-tauri/icons/128x128.png" width="40" alt=""> Laika
 
-Laika is an AI meeting assistant for Windows and Linux. It transcribes both sides of a call live,
+Laika is an AI meeting assistant for Windows. It transcribes both sides of a call live,
 with your microphone as "Me" and everything your PC plays as "Others", and lets you ask Claude Code or
 Antigravity about the meeting while it's running.
 
@@ -8,18 +8,17 @@ It's an early prototype.
 
 ## What you need
 
-- **Windows or Linux.** On Linux, it's been tried on Debian 13 with KDE Plasma. GNOME should work
-  too, but nobody has tried it yet.
+- **Windows 10 or 11.** Hiding from screen sharing needs Windows 10 version 2004 or later.
 - **Headphones.** Without them, your microphone also picks up the other people.
 - **A speech-to-text server** with an OpenAI-style `/audio/transcriptions` endpoint, local or
   cloud. Laika is only a client and doesn't include one.
 - **[Claude Code](https://code.claude.com)** or
   **[Antigravity CLI](https://antigravity.google/docs/cli/install/)**, signed in, if you want the AI
-  chat. On Windows, use the native installer: npm versions don't work with Laika. To read long PDFs page
-  by page, Claude Code also needs `pdftoppm`, for example from Debian's `poppler-utils`.
+  chat. Use the native installer: npm versions don't work with Laika. To read long PDFs page
+  by page, Claude Code also needs `pdftoppm`. In WSL2, that's in Debian's `poppler-utils` package.
 
-There are no downloads yet, so you [build Laika yourself](docs/development.md). On Debian, that gives
-you a `.deb` package to install.
+There are no downloads yet, so you [build Laika yourself](docs/development.md), on Windows or
+Linux.
 
 ## Set it up
 
@@ -55,11 +54,10 @@ Laika isn't in the taskbar or tray. To quit, use the power button in the panel.
 - **Google** may use Antigravity chats to improve its products, and its staff may read them, unless you
   turn off telemetry in Antigravity.
 - **Settings**, including the API key, are stored unencrypted in `settings.json`, in
-  `%APPDATA%\app.laika.desktop` on Windows and `~/.config/app.laika.desktop` on Linux.
-- **Screen sharing:** on Windows, Laika is hidden from screenshots and shared screens, unless you turn
+  `%APPDATA%\app.laika.desktop`.
+- **Screen sharing:** Laika is hidden from screenshots and shared screens, unless you turn
   that off. The window for choosing files can't be hidden, so Laika warns you before opening it.
-  **On Linux, others can see everything.**
-- **Screenshots** are taken only when you press the camera button or its hotkey, on Windows. They show
+- **Screenshots** are taken only when you press the camera button or its hotkey. They show
   the whole screen that the mouse is on, and are sent with your next question unless you remove them.
 - **Files** that you attach to a question, or add under Context, are copied for the AI. Copies of
   attachments are deleted after Clear, and all others when Laika quits. The AI can't read other files or run commands, unless you allow all tools in Settings.

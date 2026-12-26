@@ -4,34 +4,12 @@ How to build, run, test and change Laika. For how it works, see [Architecture](a
 
 Run `npm` commands from `app`, and `cargo` commands from the repository root.
 
-## Build on Linux
+Laika runs only on Windows, but it can be built from Linux or Windows.
 
-On Debian 13 you need Node, Rust 1.95 or later from `rustup`, and:
+## Build from Linux
 
-```sh
-sudo apt install build-essential libwebkit2gtk-4.1-dev libpulse-dev librsvg2-dev
-cd app && npm install
-```
-
-| Command | Result |
-|---|---|
-| `npm run linux:dev` | Debug build with live reload for the UI and Rust |
-| `npm run linux:build` | Release build: `target/release/laika` |
-| `npm run linux:deb` | Debian package in `target/release/bundle/deb` |
-
-Install the package from the repository root with
-`sudo apt install ./target/release/bundle/deb/laika_0.1.0_amd64.deb`, and remove it with
-`sudo apt remove laika`. Your settings stay. Installing the same version again needs `--reinstall`.
-
-- A package only works on systems at least as new as the one it was built on. Built on Debian 13, it
-  needs glibc 2.39 or later, so it doesn't run on Debian 12.
-- `tauri.linux.conf.json` changes the product name to `laika`, so that the menu entry becomes
-  `laika.desktop`. Wayland desktops use that name to find the window's icon. The name people see comes
-  from `laika.desktop`.
-
-## Build for Windows from WSL2
-
-This is the tested way for Windows. You need Node, Rust 1.95 or later, `clang`, `lld` and `llvm`, and:
+This is the tested way, in WSL2. Other Linux systems should work too, but nobody has tried one yet.
+You need Node, Rust 1.95 or later from `rustup`, `clang`, `lld` and `llvm`, and:
 
 ```sh
 rustup target add x86_64-pc-windows-msvc
@@ -44,19 +22,19 @@ terms.
 
 | Command | Result |
 |---|---|
-| `npm run wsl:run` | Release build, launched on Windows |
-| `npm run wsl:dev` | Debug build with live reload for the UI. Restart it after changing Rust code. |
-| `npm run wsl:build` | Release build only: `target/x86_64-pc-windows-msvc/release/laika.exe` |
+| `npm run linux:build` | Release build: `target/x86_64-pc-windows-msvc/release/laika.exe` |
+| `npm run wsl:run` | The same, launched on Windows. Only in WSL2. |
+| `npm run wsl:dev` | Debug build with live reload for the UI. Restart it after changing Rust code. Only in WSL2. |
 
 - Close Laika first. Windows won't replace a program that's running.
-- The launch commands copy the app to `%LOCALAPPDATA%\laika-dev` and run it there.
+- The `wsl` commands copy the app to `%LOCALAPPDATA%\laika-dev` and run it there.
 - Linker warnings about missing `.pdb` files (`LNK4099`) are harmless.
 
 ## Build from Windows
 
-This should work, but nobody has tried it yet. You need Node, Rust with the MSVC toolchain, and
-Visual Studio Build Tools with "Desktop development with C++". Use a separate clone on a Windows
-drive, because `node_modules` can't be shared with WSL2.
+This should work, but nobody has tried it yet. You need Node, Rust
+with the MSVC toolchain, and Visual Studio Build Tools with "Desktop development with C++". Use a
+separate clone on a Windows drive, because `node_modules` can't be shared with WSL2.
 
 | Command | Result |
 |---|---|
@@ -76,15 +54,12 @@ cargo xwin clippy -p laika --all-targets --target x86_64-pc-windows-msvc -- -D w
 (cd app && npm run typecheck)
 ```
 
-On Linux, also check the app itself:
+These are for Linux. On Windows, check the app with
+`cargo clippy -p laika --all-targets -- -D warnings` instead of `cargo xwin`.
 
-```sh
-cargo clippy -p laika --all-targets -- -D warnings
-cargo test -p laika
-```
-
-`cargo test` covers only `core`. To run the tests in `app/src-tauri` on Windows, build them with
-this command, copy the `.exe` it names to a Windows folder, and run it there:
+`cargo test` covers only `core`, and some of its tests only run on Linux. For the tests in
+`app/src-tauri`, run `cargo test -p laika` on Windows. From WSL2, build them with this
+command, copy the `.exe` it names to a Windows folder, and run it there:
 
 ```sh
 cargo xwin test -p laika --bins --no-run --target x86_64-pc-windows-msvc
@@ -93,9 +68,17 @@ cargo xwin test -p laika --bins --no-run --target x86_64-pc-windows-msvc
 There are no automated UI tests. After changing the window, check by hand that the bar's buttons work
 while it's collapsed: hidden content has covered them before.
 
-To only type-check the Linux code on a PC without its libraries, put a fake `pkg-config` first on the
-path that answers `--modversion` with a high version. Use a separate `CARGO_TARGET_DIR`. This can't
-show whether the app runs.
+### On GitHub
+
+`.github/workflows/ci.yml` is off for now: it never runs by itself. You can start it by hand from the
+repository's Actions tab, once it's on `main`. It has two jobs:
+
+| Job | What it does |
+|---|---|
+| Linux | Formatting, lints and tests of `core`, and the UI's type check |
+| Windows | Lints and tests of the app, and a release build. `laika.exe` is kept for 14 days as `laika-windows`. |
+
+It can't check the overlay, real audio or hiding from capture. Try those by hand on Windows.
 
 ## Try parts on their own
 
@@ -109,7 +92,7 @@ WAV files must be mono, 16-bit and 16 kHz.
 | `cargo run --example ask -- claude\|antigravity COMMAND MODEL read\|all [FILE]… -- QUESTION…` | Asks the AI chat, using a little of your plan. Needs no speech-to-text server. |
 | `listen SECONDS URL MODEL LANGUAGE` | Transcribes the real microphone and PC audio in a console |
 
-On Linux, run the last one with `cargo run -p laika --example listen -- …`. For Windows, build it with
+On Windows, run the last one with `cargo run -p laika --example listen -- …`. From Linux, build it with
 `cargo xwin build -p laika --example listen --target x86_64-pc-windows-msvc`.
 
 ## Test the app without disturbing yours
@@ -122,7 +105,7 @@ On Linux, run the last one with `cargo run -p laika --example listen -- …`. Fo
     --config '{"identifier":"app.laika.test"}'
   ```
 
-- **Screenshots:** Laika is hidden from them on Windows. Turn that off in Settings, or take them through
+- **Screenshots:** Laika is hidden from them. Turn that off in Settings, or take them through
   the DevTools Protocol.
 - **Drive the window:** start the app with the environment variable
   `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222`, then connect with the Chrome
